@@ -23,6 +23,8 @@ export class Dial {
       Object.entries(JOINED).map(([dye, hash]) => [dye, this.links.findIndex(link => link.hash === hash) + 1]),
     );
     this.hover = -1;
+    this.peek = -1; // the stop that has the focus
+    this.open = this.look = [0, 0]; // how far the opening, and the strip on a phone, are from the present stop, and their speed
     this.listen();
   }
   attach(silk) {
@@ -40,9 +42,32 @@ export class Dial {
     this.slim = 9;
     this.full = 19;
   }
+  // The story has jumped by this many stops. The timeline travels there.
+  leap(by) {
+    this.open = [this.open[0] + by, this.open[1]];
+    this.look = [this.look[0] + by, this.look[1]];
+  }
   draw(at, dyes, dt, calm) {
     const { ribbon: r, view, pitch, count } = this,
-      x0 = this.start - (view.narrow ? at * pitch : 0),
+      now = Math.round(at);
+    if (now !== this.now) {
+      this.now = now;
+      this.peek = -1;
+      this.links.forEach((link, i) => {
+        if (i === now) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    // On a phone most stops are out of sight. The strip moves just far enough to show the one that has the focus.
+    const room = view.W / 2 / pitch - 0.6,
+      gap = view.narrow && this.peek >= 0 ? this.peek - at : 0,
+      want = gap - clamp(gap, -room, room);
+    this.open = calm ? [0, 0] : P.spring(...this.open, 11, dt);
+    this.look = calm ? [want, 0] : P.spring(...this.look, 11, dt, want);
+    const opening = at + this.open[0],
+      shift = view.narrow ? at + this.look[0] : 0;
+    if (view.narrow) this.list.style.setProperty('--at', shift.toFixed(4));
+    const x0 = this.start - shift * pitch,
       a = max(-20, x0),
       b = min(view.W + 20, x0 + pitch * count);
     for (let i = 0; i < count; i++) {
@@ -53,7 +78,7 @@ export class Dial {
       const x = lerp(a, b, k / (M - 1)),
         u = (x - x0) / pitch,
         rise = i => smooth((u - i + 0.1) / 0.2) * (1 - smooth((u - i - 0.9) / 0.2));
-      let open = rise(at);
+      let open = rise(opening);
       const i = clamp(Math.floor(u), 0, count - 1);
       for (const n of [i - 1, i, i + 1]) if (this.lift[n]) open = max(open, rise(n) * this.lift[n]);
       const h = lerp(this.slim, this.full, open);
@@ -78,20 +103,22 @@ export class Dial {
       });
       r.ink.set([...mean, 255], (P.G * M + k) * 4);
     }
-    if (view.narrow) this.list.style.setProperty('--at', at.toFixed(4));
-    const now = Math.round(at);
-    if (now !== this.now) {
-      this.now = now;
-      this.links.forEach((link, i) => {
-        if (i === now) link.setAttribute('aria-current', 'true');
-        else link.removeAttribute('aria-current');
-      });
-    }
   }
   listen() {
     const { element, links } = this;
     let grip = null,
       dragged = false;
+    element.addEventListener('focusin', e => {
+      if (grip) return; // pressed, so it is in sight already
+      this.peek = links.indexOf(e.target);
+      this.onpeek?.();
+    });
+    element.addEventListener('focusout', () => {
+      this.peek = -1;
+      this.onpeek?.();
+    });
+    // Browsers also scroll the strip by themselves, which would part the names from the ribbon.
+    element.addEventListener('scroll', () => element.scrollTo(0, 0));
     links.forEach((link, i) => {
       link.addEventListener('pointerenter', e => {
         if (e.pointerType === 'mouse') this.hover = i;

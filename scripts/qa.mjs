@@ -25,6 +25,8 @@ const wide = page => page.evaluate(() => document.documentElement.scrollWidth - 
 const canDraw = page => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
 const audit = async page => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(v => ({ rule: v.id, help: v.help, where: v.nodes.map(n => n.target.join(' ')).slice(0, 5) }));
 
+const middle = async item => { const { x, y, width, height } = await item.boundingBox(); return [x + width / 2, y + height / 2]; };
+
 // How much of the upper half of a screenshot is something other than the page's ground colour. Or, given a hue, how much
 // of it is strongly dyed in that.
 const painted = (page, image, hue) => page.evaluate(async ([source, hue]) => {
@@ -106,7 +108,6 @@ jobs.theme = async ({ browser }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await expect.poll(() => ground(page)).toBe(GROUND.light);
   // The colours take a second to change. A tap in the meantime still counts, wherever it lands.
-  const middle = async item => { const { x, y, width, height } = await item.boundingBox(); return [x + width / 2, y + height / 2]; };
   const there = await middle(toggle), motion = await middle(page.locator('[data-switch=motion]'));
   await page.evaluate(() => { window.turns = 0; new MutationObserver(() => window.turns++).observe(document.documentElement, { attributeFilter: ['data-theme'] }); });
   const turns = () => page.evaluate(() => window.turns);
@@ -197,6 +198,94 @@ jobs.finding = async ({ browser }) => {
     await at(id === 'bair' ? 'berkeley' : id);
   }
   expect(errors).toEqual([]);
+};
+
+// The timeline travels to the stop you pick, and shows the one that has the focus. Names and ribbon stay together.
+jobs.timeline = async ({ browser }) => {
+  const { page, errors } = await open(browser, url, VIEWS.phone), half = VIEWS.phone.viewport.width / 2;
+  if (!(await staged(page))) return 'plain page: a list of links';
+  const stop = id => page.locator(`.dial a[href="#${id}"]`), off = async id => (await middle(stop(id)))[0] - half;
+  const dyed = async id => {
+    const x = await off(id), { y } = await page.locator('.dial').boundingBox();
+    const image = await page.screenshot({ clip: { x: x + half - 2, y: y + 9, width: 4, height: 10 } });
+    return page.evaluate(async source => {
+      const picture = new Image();
+      picture.src = source;
+      await picture.decode();
+      const pen = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height }).getContext('2d');
+      pen.drawImage(picture, 0, 0);
+      const { data } = pen.getImageData(0, 0, picture.width, picture.height);
+      for (let i = 0; i < data.length; i += 4) if (Math.max(...data.subarray(i, i + 3)) - Math.min(...data.subarray(i, i + 3)) > 60) return true;
+      return false;
+    }, `data:image/png;base64,${image.toString('base64')}`);
+  };
+  await run(page, 2600);
+  const way = [await off('thrustify')];
+  await stop('thrustify').click();
+  for (let k = 0; k < 30; k++) { await run(page, 17); way.push(await off('thrustify')); }
+  expect(way[0]).toBeCloseTo(96, 0);
+  expect(Math.max(...way.slice(1).map((x, k) => Math.abs(x - way[k]))), 'it glides').toBeLessThan(12);
+  await run(page, 800);
+  expect(Math.abs(await off('thrustify')), 'and arrives').toBeLessThan(1);
+
+  await stop('now').click();
+  await run(page, 1500);
+  await stop('contact').focus(); // seven stops away
+  await wait(100);
+  await run(page, 1000);
+  expect(Math.abs(await off('contact')), 'what has the focus is in sight').toBeLessThan(half - 20);
+  expect([await dyed('games'), await dyed('contact')], 'plain silk above one name, all the threads above the other').toEqual([false, true]);
+  await page.keyboard.press('Enter');
+  await run(page, 1500);
+  expect(await here(page)).toBe('contact');
+  expect(Math.abs(await off('contact'))).toBeLessThan(1);
+  expect([await dyed('games'), await dyed('contact')]).toEqual([false, true]);
+
+  await stop('now').focus(); // and back, past the point where a browser could scroll to it
+  await run(page, 1000);
+  expect(Math.abs(await off('now')), 'the first stop, seen from the last').toBeLessThan(half - 20);
+  expect(await here(page), 'looking is not going').toBe('contact');
+  await stop('contact').focus();
+  await run(page, 1000);
+  expect(Math.abs(await off('contact'))).toBeLessThan(1);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await stop('games').click();
+  await run(page, 20);
+  expect(Math.abs(await off('games')), 'without motion it is simply there').toBeLessThan(1);
+  expect(errors).toEqual([]);
+};
+
+// Whatever has the focus is in sight, with the whole ring around it.
+jobs.focus = async ({ browser }) => {
+  const views = await Promise.all(['phone', 'sideways', 'desktop'].map(async label => {
+    const { page, errors } = await open(browser, url, VIEWS[label]), cut = [];
+    if (!(await staged(page))) return null;
+    await run(page, 2600);
+    const items = page.locator('a, button, .facts[tabindex]'), count = await items.count();
+    for (let n = 0; n < count; n++) {
+      const item = items.nth(n), before = await here(page);
+      if (!(await item.evaluate(el => el.offsetWidth))) continue;
+      await item.focus();
+      await wait(50); // the browser reports a scroll in its own time
+      await run(page, 600);
+      if ((await here(page)) !== before) await run(page, 800);
+      const where = await item.evaluate(el => {
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(el), grow = parseFloat(outlineWidth) + parseFloat(outlineOffset) - 0.6;
+        const box = el.getBoundingClientRect(), fits = c => box.left - grow >= c.left && box.right + grow <= c.right && box.top - grow >= c.top && box.bottom + grow <= c.bottom;
+        const clips = [{ left: 0, top: 0, right: document.documentElement.clientWidth, bottom: innerHeight }];
+        for (let p = el.parentElement; p; p = p.parentElement) if (p !== document.documentElement && getComputedStyle(p).overflowX !== 'visible') clips.push(p.getBoundingClientRect());
+        let shown = 1;
+        for (let p = el; p; p = p.parentElement) shown *= getComputedStyle(p).opacity;
+        return document.activeElement !== el ? 'cannot have the focus' : outlineStyle === 'none' ? 'has no ring' : shown < 0.9 ? 'is not shown' : clips.every(fits) ? '' : 'is cut off';
+      });
+      if (where) cut.push(`${await item.evaluate(el => el.textContent.trim().replace(/\s+/g, ' ').slice(0, 30) || el.getAttribute('aria-label'))} ${where}`);
+    }
+    expect(cut, label).toEqual([]);
+    expect(errors).toEqual([]);
+    return count;
+  }));
+  if (views.includes(null)) return 'plain page: the browser sees to it';
 };
 
 // Turning a phone keeps the visitor on the same screen.

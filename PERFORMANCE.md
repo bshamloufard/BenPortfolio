@@ -6,7 +6,7 @@ Last measured on December 31, 2026. The figures published here before then, incl
 
 ## Opening it
 
-Three files are needed before the ribbon appears: the page with its styles inside, one script and one font. That is 112 KB, or about 60 KB from a host that compresses text.
+Three files are needed before the ribbon appears: the page with its styles inside, one script and one font. That is 113 KB, or about 60 KB from a host that compresses text.
 
 | | Laptop profile | Phone profile, processor slowed 4× |
 | --- | ---: | ---: |

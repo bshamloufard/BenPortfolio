@@ -16,7 +16,6 @@ const stage = $('.stage'),
   track = $('.track'),
   canvas = $('.silk'),
   surface = $('.surface'),
-  airspace = $('.airspace'),
   flyer = $('.flyer'),
   bead = $('.bead'),
   board = $('.board');
@@ -198,6 +197,7 @@ function leap(to) {
   inkLeft.set(ink);
   weaveLeft = [...weave];
   jump = 0;
+  dial.leap(at - to);
   at = to;
   speed = 0;
 }
@@ -252,12 +252,7 @@ function frame(now, must) {
     speed = 0;
   } else if (abs(to - at) > 1.25) leap(round(to));
   else {
-    const w = 15,
-      x = at - to,
-      q = (speed + w * x) * dt,
-      e = exp(-w * dt);
-    at = to + (x + q) * e;
-    speed = (speed - w * q) * e;
+    [at, speed] = P.spring(at, speed, 15, dt, to);
     if (abs(at - to) < 4e-4 && abs(speed) < 0.004) {
       at = to;
       speed = 0;
@@ -486,7 +481,6 @@ function furnish(dt, calm) {
     };
   const f = here(thrustify),
     b = here(games);
-  airspace.classList.toggle('is-open', f > 0.02);
   if (f > 0.02) {
     // The button rides on the middle of the silk. Once that has caught up, it is exactly where the button flies.
     const [x, y] = spot(M / 2 - 1),
@@ -494,7 +488,7 @@ function furnish(dt, calm) {
     flight.draw((x + x2) / 2, (y + y2) / 2, lerp(0.6, 1, glide(f)));
   }
   show(flyer, smooth(f * 2.5 - 0.5));
-  flyer.style.pointerEvents = f > 0.5 ? '' : 'none';
+  flyer.style.pointerEvents = f > 0.5 ? 'auto' : 'none';
   show(board, smooth(b));
   if (b > 0) {
     const o = games.board;
@@ -669,6 +663,7 @@ function visit(i) {
 }
 dial.position = scrolled;
 dial.onpick = visit;
+dial.onpeek = () => wake(900);
 dial.onscrub = on => {
   scrub = on;
   wake(600);

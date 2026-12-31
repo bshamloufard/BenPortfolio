@@ -35,6 +35,7 @@ ul, ol { list-style: none; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .22em; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); transition: text-decoration-color .2s; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.facts :focus-visible { outline-offset: 1px; }
 ::selection { background: var(--saffron); color: #1b1d22; }
 
 .skip { position: fixed; z-index: 20; top: 12px; left: 12px; padding: 10px 16px; background: var(--ink); color: var(--ground); text-decoration: none; transform: translateY(-80px); }
@@ -148,10 +149,11 @@ button.dyed:disabled { background: none; cursor: auto; }
 .staged .dial ol { position: absolute; inset: 0 var(--edge) auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; padding: 0; max-width: none; margin: 0; }
 .staged .dial a { padding: 30px 0 18px; transition: color .25s; -webkit-touch-callout: none; }
 .staged .dial a[aria-current] { color: var(--ink); }
+/* What sits at the edge of the screen, or in a box that clips, has its ring inside. */
+.staged :is(.dial a, .facts):focus-visible { outline-offset: -3px; }
 
-.staged .airspace { display: block; position: absolute; z-index: 2; inset: 0; pointer-events: none; visibility: hidden; }
-.staged .airspace.is-open { visibility: visible; }
-.flyer { position: absolute; top: -24px; left: -72px; width: 144px; height: 48px; font-weight: 600; font-size: .9375rem; letter-spacing: -.006em; touch-action: none; cursor: grab; pointer-events: auto; will-change: transform; -webkit-touch-callout: none; }
+.staged .airspace { display: block; position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+.flyer { position: absolute; top: -24px; left: -72px; width: 144px; height: 48px; font-weight: 600; font-size: .9375rem; letter-spacing: -.006em; touch-action: none; cursor: grab; opacity: 0; will-change: transform; -webkit-touch-callout: none; }
 .flyer.is-held { cursor: grabbing; }
 .flyer > * { position: absolute; pointer-events: none; }
 .flyer span { inset: 0; display: grid; place-items: center; background: var(--ink); color: var(--ground); }
@@ -202,7 +204,7 @@ button.dyed:disabled { background: none; cursor: auto; }
   .staged .role { margin-top: .4em; }
   .staged .hint { margin-top: .5em; }
   /* Down is time, sideways is depth. */
-  .staged .facts { display: flex; gap: 22px; margin: 14px calc(var(--edge) * -1) 0; padding: 0 var(--edge); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 var(--edge); scrollbar-width: none; touch-action: pan-x pan-y; }
+  .staged .facts { display: flex; gap: 22px; margin: 8px calc(var(--edge) * -1) -6px; padding: 6px var(--edge); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 var(--edge); scrollbar-width: none; touch-action: pan-x pan-y; }
   .staged .facts::-webkit-scrollbar { display: none; }
   .staged .facts li { flex: 0 0 min(74vw, 310px); scroll-snap-align: start; }
   .staged .ways { font-size: 1.125rem; margin-top: 12px; line-height: 2; }
@@ -215,11 +217,12 @@ button.dyed:disabled { background: none; cursor: auto; }
   :root { --display: 1.5rem; --floor: 58px; --top: 46px; }
   .staged .top { padding-top: max(2px, env(safe-area-inset-top)); padding-bottom: 0; }
   .staged .top .links a, .staged .top h1 { font-size: .875rem; }
+  .staged .top :focus-visible { outline-offset: 0; }
   .staged .scene { display: grid; grid-template-columns: 5fr 9fr; column-gap: 28px; align-items: first baseline; font-size: .8125rem; line-height: 1.4; }
   .staged .role { margin-top: .3em; }
   .staged .hint, .notes .links { display: none; }
   .top .links { display: flex; }
-  .staged .facts { display: flex; gap: 22px; margin: 0 calc(max(var(--edge), env(safe-area-inset-right)) * -1) 0 0; padding: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; }
+  .staged .facts { display: flex; gap: 22px; margin: -6px calc(max(var(--edge), env(safe-area-inset-right)) * -1) -6px -6px; padding: 6px; scroll-padding: 0 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; }
   .staged .facts::-webkit-scrollbar { display: none; }
   .staged .facts li { flex: 0 0 290px; scroll-snap-align: start; }
   .staged .notes, .staged .ways { margin-top: 0; max-width: none; }

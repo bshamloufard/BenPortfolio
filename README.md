@@ -22,7 +22,7 @@ Render origin: [ben-shamloufard.onrender.com](https://ben-shamloufard.onrender.c
 The rules everything follows:
 
 - **Colour means something.** Madder red is Valkai, weld yellow is Ramp, saffron is Amazon, indigo is Berkeley. Undyed silk is Ben’s own work.
-- **The timeline is a second length of the same ribbon.** A stripe stops where that place joined the story. Click it, drag it, or use the left and right arrow keys.
+- **The timeline is a second length of the same ribbon.** A stripe stops where that place joined the story. Click it, drag it, or use the left and right arrow keys, and its opening travels to the stop you pick.
 - **One typeface, few sizes.** On wide screens the words start on the timeline’s eight columns, and the game’s board is ruled by them too.
 - **Words move because the ribbon moves.** They are uncovered from left to right as it arrives.
 - **Motion is optional.** The wave in the header pauses everything and the choice is remembered. The system’s reduced-motion setting does the same. Then every stop shows its finished state, and only what a visitor sets off, such as a throw or the game, still moves.
@@ -106,6 +106,7 @@ npm run qa
 `npm run qa` opens the built site in Chromium, Firefox and WebKit on a virtual clock, so every run sees the same animation. It walks through every stop at five screen sizes in both themes and checks that the ribbon is drawn and that no words are cut off or covered. It also checks:
 
 - finding your way by timeline, links, addresses and keyboard, and turning a phone
+- that whatever has the keyboard’s focus is in sight, with the whole ring around it
 - the flight, the game, dragging, and changing pictures
 - saved preferences, paused motion, lost and restored graphics, and a device that cannot keep up
 - every version of the plain page

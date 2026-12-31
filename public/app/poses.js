@@ -13,6 +13,13 @@ export const glide = x => {
   x = clamp(x);
   return x * x * x * (x * (x * 6 - 15) + 10);
 };
+// One step of a spring that never swings past where it is going. Gives back the new place and speed.
+export const spring = (x, speed, w, dt, to = 0) => {
+  const d = x - to,
+    q = (speed + w * d) * dt,
+    e = exp(-w * dt);
+  return [to + (d + q) * e, (speed - w * q) * e];
+};
 
 // Undyed silk is Ben's own work. Each stripe is a place he has worked or studied.
 export const STRIPES = [
