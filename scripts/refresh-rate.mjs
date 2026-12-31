@@ -1,104 +1,90 @@
-// Deterministic timing tests, not a claim that CI has a high-Hz display.
-import { chromium, firefox, webkit, expect } from '@playwright/test';
+// The ribbon must be in the same place at the same moment on every display: 60 Hz iPhones, 120 Hz ProMotion screens,
+// 144 and 240 Hz monitors, screens that change their rate while you watch, browsers that round every frame to a whole
+// millisecond, and machines that miss some. This runs the site on a virtual clock with each beat and compares the
+// geometry it sends to the graphics card. It tests timing, not a physical display.
+import { expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
+import { engines, selected, serve, open, wait, VIEWS } from './lab.mjs';
 
-const engines = { chromium, firefox, webkit };
-const selected = (process.env.TEST_BROWSERS || 'chromium,firefox,webkit').split(',');
-const server = spawn(process.execPath, ['scripts/serve.mjs', 'dist'], { env: { ...process.env, PORT: '4186' }, stdio: ['ignore', 'pipe', 'inherit'] });
-const report = [];
-let browser;
+const site = await serve('dist', process.env.QA_PORT || 4186), report = [];
+const adaptive = time => (time < 2500 ? 120 : time < 4000 ? 60 : time < 5200 ? 80 : time < 7000 ? 144 : 120);
+// Hz, or the milliseconds between frames, in turn.
+const BEATS = [60, 120, 144, 240, 'adaptive', [16, 17, 17], [8, 8, 9], [4, 4, 4, 5], [1000 / 60, 1000 / 60, 1000 / 30]];
+
+// Keeps the last geometry sent for the big ribbon, and counts how often it is sent. Pictures are not fetched ahead: they
+// would arrive in real time, and the frames drawn for them would be counted.
+const watch = () => {
+  Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+  const { prototype } = window.WebGL2RenderingContext || {};
+  if (!prototype) return;
+  const send = prototype.texSubImage2D;
+  window.sent = { pose: null, count: 0 };
+  prototype.texSubImage2D = function (...args) {
+    if (args[7] === this.FLOAT && args[4] > 300) { window.sent.pose = args[8]; window.sent.count++; }
+    return send.apply(this, args);
+  };
+};
+const forward = (page, ms, rate) => page.evaluate(([ms, rate, adaptive]) => {
+  const changing = new Function(`return ${adaptive}`)(), { lab } = window, end = lab.now + ms;
+  const wait = () => (Array.isArray(rate) ? rate[(lab.beat = (lab.beat ?? -1) + 1) % rate.length] : 1000 / (rate === 'adaptive' ? changing(lab.now) : rate));
+  while (lab.now < end - 0.001) lab.step(Math.min(end, lab.now + wait()), false);
+}, [ms, rate, String(adaptive)]);
+const pose = page => page.evaluate(() => Array.from(window.sent.pose));
+const count = page => page.evaluate(() => window.sent.count);
+const gap = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
+
+async function film(browser, rate) {
+  const { page, context, errors } = await open(browser, site.url, { ...VIEWS.phone, deviceScaleFactor: 1, colorScheme: 'dark', before: watch });
+  if (!(await page.evaluate(() => document.documentElement.classList.contains('staged')))) { await context.close(); return null; }
+  const moments = {}, keep = async name => { moments[name] = await pose(page); };
+  await forward(page, 700, rate); await keep('the opening, half drawn');
+  await forward(page, 2300, rate); await keep('at rest');
+  // At rest the silk only breathes, so about 30 frames a second are enough on any display.
+  let before = await count(page); await forward(page, 1000, rate); const resting = (await count(page)) - before;
+  // One pixel first, so every rate is drawing all its frames, and has just drawn one, when the real scroll begins.
+  const scroll = y => page.evaluate(y => new Promise(done => { addEventListener('scroll', () => done(), { once: true }); scrollTo(0, y); }), y);
+  await scroll(1); await forward(page, 100, rate);
+  await scroll(await page.evaluate(() => Math.min(900, Math.max(520, document.querySelector('.stage').clientHeight * 0.88))));
+  before = await count(page); await forward(page, 400, rate); const moving = (await count(page)) - before; await keep('on the way to the next screen');
+  await forward(page, 1600, rate);
+  await page.evaluate(() => document.querySelector('.dial a[href="#ramp"]').click());
+  await forward(page, 500, rate); await keep('half way through a jump');
+  await forward(page, 1500, rate); await keep('after the jump');
+  const { most, blocking } = await page.evaluate(() => ({ most: window.lab.most, blocking: window.lab.blocking }));
+  // Pausing, waiting a minute and resuming carries on from the same place.
+  await page.evaluate(() => document.querySelector('[data-switch=motion]').click()); await forward(page, 200, rate);
+  const still = await pose(page); await page.evaluate(() => { window.lab.now += 60000; document.querySelector('[data-switch=motion]').click(); });
+  await forward(page, 8, rate); const resumed = gap(still, await pose(page));
+  await context.close();
+  return { rate, moments, resting, moving, most, blocking, resumed, errors };
+}
+
+let failed = false;
 try {
-  await new Promise((ok, fail) => { server.stdout.once('data', ok); server.once('error', fail); });
   for (const engine of selected) {
-    browser = await engines[engine].launch();
-    let reference;
-    for (const rate of [60, 120, 144, 240, 'adaptive']) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
-      await page.addInitScript(() => {
-        const callbacks = new Map(); let id = 0;
-        window.frameTest = { time: 0, count: 0, changedFrames: 0, maxPending: 0, blockingListeners: [] };
-        window.requestAnimationFrame = callback => {
-          callbacks.set(++id, callback);
-          window.frameTest.maxPending = Math.max(window.frameTest.maxPending, callbacks.size);
-          return id;
-        };
-        window.cancelAnimationFrame = id => callbacks.delete(id);
-        window.frameTest.step = time => {
-          const packet = document.querySelector('.signal-packet');
-          const before = packet.getAttribute('transform');
-          const ready = [...callbacks.values()]; callbacks.clear();
-          for (const callback of ready) { callback(time); window.frameTest.count++; }
-          if (packet.getAttribute('transform') !== before) window.frameTest.changedFrames++;
-          window.frameTest.time = time;
-        };
-        const register = EventTarget.prototype.addEventListener;
-        EventTarget.prototype.addEventListener = function (type, listener, options) {
-          // Attribute only site listeners: Playwright installs its own input
-          // listeners when locators initialize, outside the page's scripts.
-          if (['wheel', 'touchstart', 'touchmove'].includes(type) && !options?.passive && new Error().stack.includes(location.origin + '/static/')) window.frameTest.blockingListeners.push(type);
-          return register.call(this, type, listener, options);
-        };
-      });
-      await page.goto('http://127.0.0.1:4186', { waitUntil: 'networkidle' });
-      await page.waitForFunction(() => document.querySelectorAll('.ambient-panel[data-motion="playing"]').length === 2);
-      await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
-      await expect(page.locator('#valkai summary')).toHaveCSS('touch-action', 'manipulation');
-      await page.evaluate(() => window.frameTest.step(0));
-      const states = [];
-      for (const target of [1500, 6500, 14500, 22000]) {
-        await page.evaluate(({ target, rate }) => {
-          const run = window.frameTest;
-          while (run.time < target - .000001) {
-            const hz = rate === 'adaptive' ? (run.time < 4000 ? 120 : run.time < 8000 ? 60 : run.time < 11000 ? 80 : run.time < 18000 ? 144 : 120) : rate;
-            run.step(Math.min(target, run.time + 1000 / hz));
-          }
-        }, { target, rate });
-        states.push(await page.evaluate(() => ({
-          tracks: [...document.querySelectorAll('.signal-track')].map(track => {
-            const opacity = Number(track.style.opacity);
-            const matrix = track.querySelector('.signal-packet').transform.baseVal.getItem(0).matrix;
-            return { opacity, ...(opacity ? { x: matrix.e, y: matrix.f, offset: parseFloat(track.querySelector('.trace-line').style.strokeDashoffset) } : {}) };
-          }),
-          lamps: [...document.querySelectorAll('.node-lamp')].map(node => Number(node.style.opacity)),
-        })));
-        if (target === 1500) {
-          const updated = await page.evaluate(() => window.frameTest.changedFrames);
-          // This route is visible and moving throughout this interval: update
-          // every provided display frame, including between 60-Hz boundaries.
-          expect(updated).toBeGreaterThanOrEqual(Math.floor(1.5 * (rate === 'adaptive' ? 120 : rate)) - 1);
-        }
-      }
-      if (!reference) reference = states;
-      else for (let frame = 0; frame < states.length; frame++) {
-        expect(states[frame].lamps).toEqual(reference[frame].lamps);
-        for (let i = 0; i < states[frame].tracks.length; i++) {
-          for (const [key, value] of Object.entries(reference[frame].tracks[i])) expect(states[frame].tracks[i][key]).toBeCloseTo(value, 6);
-        }
-      }
-      const counters = await page.evaluate(() => ({ count: window.frameTest.count, changedFrames: window.frameTest.changedFrames, maxPending: window.frameTest.maxPending, blockingListeners: window.frameTest.blockingListeners }));
-      expect(counters.maxPending).toBe(1);
-      expect(counters.blockingListeners).toEqual([]);
-      // Pausing and resuming during a refresh-rate change must not jump phase.
-      await page.evaluate(() => document.documentElement.dataset.motion = 'paused');
-      await expect(page.locator('.network-panel')).toHaveAttribute('data-motion', 'still');
-      const frozen = await page.locator('.signal-packet').first().getAttribute('transform');
-      await page.evaluate(() => window.frameTest.step(62000));
-      expect(await page.locator('.signal-packet').first().getAttribute('transform')).toBe(frozen);
-      await page.evaluate(() => delete document.documentElement.dataset.motion);
-      await expect(page.locator('.network-panel')).toHaveAttribute('data-motion', 'playing');
-      await page.evaluate(() => window.frameTest.step(63000));
-      expect(await page.locator('.signal-packet').first().getAttribute('transform')).toBe(frozen);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
-      report.push({ engine, rate, passed: true, ...counters });
-      await page.close();
+    const browser = await engines[engine]();
+    const films = await Promise.all(BEATS.map(rate => film(browser, rate)));
+    await browser.close(); await wait(0);
+    if (films.some(entry => !entry)) { console.log(`${engine}: draws the plain page here, so there is nothing to time`); report.push({ engine, drawn: false }); continue; }
+    const [reference] = films;
+    for (const { rate, moments, resting, moving, most, blocking, resumed, errors } of films) {
+      const difference = Object.fromEntries(Object.entries(moments).map(([name, points]) => [name, +gap(points, reference.moments[name]).toFixed(2)]));
+      const name = Array.isArray(rate) ? `${rate.map(ms => +ms.toFixed(1)).join(', ')} ms` : rate === 'adaptive' ? rate : `${rate} Hz`;
+      report.push({ engine, rate: name, difference, resting, moving, most, blocking, resumed: +resumed.toFixed(3) });
+      console.log(JSON.stringify(report.at(-1)));
+      expect(errors).toEqual([]);
+      for (const [moment, pixels] of Object.entries(difference)) expect(pixels, `${engine}, ${name}, ${moment}: pixels away from 60 Hz`).toBeLessThan(/rest|after/.test(moment) ? 1.5 : 6);
+      expect(most, 'one animation loop').toBe(1);
+      expect(blocking, 'scrolling is never held up by a listener').toEqual([]);
+      expect(resting).toBeGreaterThan(24); expect(resting).toBeLessThan(36);
+      if (rate > 0) expect(moving, 'every display frame is used while something moves').toBeGreaterThanOrEqual(Math.floor(rate * 0.4) - 1);
+      expect(resumed, 'resuming does not jump').toBeLessThan(1);
     }
-    console.log(`${engine}: 60/120/144/240 Hz and adaptive timing, uncapped updates, native scrolling settings and pause/resume passed`);
-    await browser.close(); browser = undefined;
+    console.log(`${engine}: the same motion at every rate and rhythm`);
   }
-} finally {
-  await browser?.close(); server.kill();
+} catch (error) { failed = true; console.error(error.message); } finally {
+  site.stop();
   await mkdir('qa/refresh-rate', { recursive: true });
-  await writeFile('qa/refresh-rate/report.json', JSON.stringify(report, null, 2));
+  await writeFile('qa/refresh-rate/report.json', `${JSON.stringify(report, null, 2)}\n`);
+  process.exitCode = failed ? 1 : 0;
 }

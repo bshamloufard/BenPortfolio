@@ -6,13 +6,12 @@
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
-    "geometry": "node scripts/geometry.mjs",
-    "social-preview": "node scripts/social-preview.mjs",
-    "site-icons": "node scripts/site-icons.mjs",
-    "performance": "node scripts/performance.mjs",
-    "qa:refresh": "node scripts/refresh-rate.mjs",
     "preview": "node scripts/serve.mjs dist",
-    "qa": "node scripts/qa.mjs"
+    "phone": "node scripts/build.mjs && node scripts/serve.mjs dist 0.0.0.0",
+    "stills": "node scripts/stills.mjs",
+    "qa": "node scripts/qa.mjs",
+    "qa:refresh": "node scripts/refresh-rate.mjs",
+    "performance": "node scripts/performance.mjs"
   },
   "engines": {
     "node": ">=22"

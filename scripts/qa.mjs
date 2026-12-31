@@ -1,186 +1,541 @@
-import { chromium, firefox, webkit, expect } from '@playwright/test';
+// Walks the built site in real browsers and checks what a visitor would notice.
+//   npm run qa                                  everything, in every browser
+//   npm run qa -- https://your-site             the same checks against a live address
+//   QA_ONLY=phone,theme npm run qa              only checks whose name contains one of these words
+//   TEST_BROWSERS=chromium npm run qa           only one browser
+import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
+import { cpus } from 'node:os';
 import { resolve } from 'node:path';
+import { engines, selected, VIEWS, serve, open, begin, run, show, here, staged, scenes, wait } from './lab.mjs';
 
-// Run `npm run qa` for a fresh local server, or `npm run qa -- https://your-site`.
-const suppliedUrl = process.argv[2];
-const url = suppliedUrl || 'http://127.0.0.1:4183';
+const supplied = process.argv[2];
 const output = resolve('qa', process.env.QA_NAME || 'latest');
+const only = (process.env.QA_ONLY || '').split(',').filter(Boolean);
+const report = { generatedAt: new Date().toISOString(), checks: [] };
 await mkdir(output, { recursive: true });
-let server;
-if (!suppliedUrl) {
-  server = spawn(process.execPath, ['scripts/serve.mjs', 'dist'], { env: { ...process.env, PORT: '4183' }, stdio: ['ignore', 'pipe', 'inherit'] });
-  await new Promise((ok, fail) => {
-    server.stdout.once('data', ok);
-    server.once('error', fail);
-    server.once('exit', code => fail(new Error(`Preview exited: ${code}`)));
-  });
+const site = supplied ? { url: supplied.replace(/\/?$/, '/'), stop() {} } : await serve('dist', process.env.QA_PORT || 4183);
+const { url } = site;
+
+const GROUND = { light: 'rgb(233, 235, 236)', dark: 'rgb(15, 19, 28)' };
+const attribute = (page, name) => page.evaluate(name => document.documentElement.dataset[name], name);
+const ground = page => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const wide = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const canDraw = page => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+const audit = async page => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map(v => ({ rule: v.id, help: v.help, where: v.nodes.map(n => n.target.join(' ')).slice(0, 5) }));
+
+// How much of the upper half of a screenshot is something other than the page's ground colour. Or, given a hue, how much
+// of it is strongly dyed in that.
+const painted = (page, image, hue) => page.evaluate(async ([source, hue]) => {
+  const picture = new Image();
+  picture.src = `data:image/png;base64,${source}`;
+  await picture.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }), pen = canvas.getContext('2d');
+  pen.drawImage(picture, 0, picture.height * 0.1, picture.width, picture.height * 0.4, 0, 0, 240, 240);
+  const { data } = pen.getImageData(0, 0, 240, 240), base = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = data.subarray(i, i + 3), most = Math.max(r, g, b), range = most - Math.min(r, g, b);
+    const at = 60 * (most === r ? (g - b) / range : most === g ? (b - r) / range + 2 : (r - g) / range + 4);
+    if (hue === undefined ? Math.max(...base.map((v, c) => Math.abs(v - data[i + c]))) > 9 : range > 60 && Math.abs(((at - hue + 900) % 360) - 180) < 20) count++;
+  }
+  return count / (240 * 240);
+}, [image.toString('base64'), hue]);
+
+// The words of the current scene: on screen, clear of the header and the timeline, nothing cut off.
+const words = page => page.evaluate(() => {
+  const root = document.documentElement, scene = document.getElementById(root.dataset.scene), box = scene.getBoundingClientRect(), rect = q => document.querySelector(q).getBoundingClientRect();
+  const parts = [...scene.querySelectorAll('.head > *, .notes > *, .ways > *, .facts')].filter(el => el.getBoundingClientRect().width);
+  return {
+    opacity: getComputedStyle(scene).opacity, arrived: !scene.classList.contains('is-moving'), under: Math.round(box.top - rect('.top').bottom), over: Math.round(rect('.dial').top - box.bottom),
+    cut: parts.filter(el => el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1).map(el => el.textContent.trim().slice(0, 40)),
+  };
+});
+
+const jobs = {};
+for (const [label, options] of Object.entries(VIEWS)) for (const colorScheme of ['light', 'dark']) {
+  jobs[`${label} ${colorScheme}`] = async ({ browser, engine }) => {
+    const { page, errors, response } = await open(browser, url, { ...options, colorScheme }), notes = { painted: {}, violations: [] };
+    expect(response.status()).toBe(200);
+    await expect(page.locator('h1')).toHaveText('Ben Shamloufard');
+    expect(await staged(page)).toBe(await canDraw(page));
+    if (await staged(page)) {
+      await run(page, 2600);
+      for (const id of await scenes(page)) {
+        await show(page, id, id === 'berkeley' ? 4200 : 3200);
+        expect(await here(page)).toBe(id);
+        expect(await words(page)).toEqual({ opacity: '1', arrived: true, under: expect.any(Number), over: expect.any(Number), cut: [] });
+        const { under, over } = await words(page);
+        expect(under, `${id}: words clear of the header`).toBeGreaterThanOrEqual(0);
+        expect(over, `${id}: words clear of the timeline`).toBeGreaterThanOrEqual(0);
+        expect(await wide(page)).toBe(0);
+        const astray = await page.evaluate(id => [...document.querySelectorAll(`#${id} :is(.go, .play, .hint)`)].filter(el => { const box = el.getBoundingClientRect(); return box.width && (box.left < 0 || box.right > innerWidth); }).map(el => el.textContent.trim()), id);
+        expect(astray, `${id}: what it invites you to do is in sight`).toEqual([]);
+        const image = await page.screenshot({ path: resolve(output, `${engine}-${label}-${colorScheme}-${id}.png`) });
+        notes.painted[id] = +(await painted(page, image)).toFixed(3);
+        expect(notes.painted[id], `${id}: the ribbon is drawn`).toBeGreaterThan(0.01);
+        if (engine === 'chromium' && ['desktop', 'phone'].includes(label)) notes.violations.push(...(await audit(page)).map(v => ({ scene: id, ...v })));
+      }
+    } else await page.screenshot({ path: resolve(output, `${engine}-${label}-${colorScheme}.png`), fullPage: true });
+    expect(await ground(page)).toBe(GROUND[colorScheme]);
+    expect(notes.violations).toEqual([]);
+    expect(errors).toEqual([]);
+    return notes;
+  };
 }
 
-const report = { url, generatedAt: new Date().toISOString(), checks: [], captures: [] };
-const engines = { chromium, firefox, webkit };
-const selected = (process.env.TEST_BROWSERS || 'chromium,firefox,webkit').split(',');
-let activeBrowser;
+// Follows the system, can be overridden, remembers the override, and goes back to following when it matches again.
+jobs.theme = async ({ browser }) => {
+  const { page, errors } = await open(browser, url, { ...VIEWS.phone, colorScheme: 'light' });
+  await run(page, 400);
+  const toggle = page.locator('[data-switch=theme]');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => ground(page)).toBe(GROUND.dark);
+  await expect(toggle).toHaveAttribute('aria-label', 'Switch to light theme');
+  await toggle.click();
+  await expect.poll(() => ground(page)).toBe(GROUND.light);
+  await run(page, 500);
+  if (await staged(page)) expect(await page.evaluate(() => window.lab.most), 'one animation loop').toBe(1);
+  await page.reload();
+  expect(await ground(page)).toBe(GROUND.light);
+  await begin(page);
+  await toggle.click();
+  await expect.poll(() => ground(page)).toBe(GROUND.dark);
+  expect(await page.evaluate(() => localStorage.getItem('ben-theme'))).toBe(null);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(() => ground(page)).toBe(GROUND.light);
+  // The colours take a second to change. A tap in the meantime still counts, wherever it lands.
+  const middle = async item => { const { x, y, width, height } = await item.boundingBox(); return [x + width / 2, y + height / 2]; };
+  const there = await middle(toggle), motion = await middle(page.locator('[data-switch=motion]'));
+  for (const tap of [at => page.mouse.click(...at), at => page.touchscreen.tap(...at)]) for (const pause of [0, 60, 300]) {
+    await tap(there); await wait(pause); await tap(there);
+    await wait(1500);
+    expect(await ground(page), `there and back, ${pause} ms apart`).toBe(GROUND.light);
+  }
+  await page.mouse.click(...there); await wait(300); await page.mouse.click(...motion); await wait(300);
+  expect(await ground(page)).toBe(GROUND.dark);
+  expect(await page.evaluate(() => document.documentElement.classList.contains('is-still')), 'another button works too').toBe(true);
+  expect(errors).toEqual([]);
+};
+
+// Paused means paused: no frames are asked for at all, not even for a button in mid-flight. The choice is remembered, and
+// reduced motion does the same.
+jobs.motion = async ({ browser }) => {
+  const { page, errors } = await open(browser, url, VIEWS.phone);
+  if (!(await staged(page))) return 'plain page: nothing moves';
+  const toggle = page.locator('[data-switch=motion]'), pending = () => page.evaluate(() => window.lab.pending);
+  const flyer = page.locator('.flyer'), height = () => flyer.evaluate(el => el.getBoundingClientRect().y);
+  await run(page, 6000);
+  expect(await pending()).toBe(1);
+  await show(page, 'thrustify');
+  await flyer.click({ force: true });
+  await run(page, 250);
+  await toggle.click();
+  await run(page, 50);
+  const paused = await height();
+  await run(page, 4000);
+  expect(await height()).toBe(paused);
+  expect(await pending()).toBe(0);
+  await flyer.click({ force: true }); // touched again, it goes on
+  await run(page, 4000);
+  expect(await height()).not.toBe(paused);
+  await run(page, 6000);
+  expect(await pending()).toBe(0);
+  await show(page, 'ramp', 200);
+  expect(await here(page)).toBe('ramp');
+  await run(page, 3000);
+  expect(await pending()).toBe(0);
+  await page.reload();
+  await begin(page);
+  await expect(toggle).toHaveAttribute('aria-label', 'Play motion');
+  await toggle.click();
+  await run(page, 6000);
+  expect(await pending()).toBe(1);
+  await page.evaluate(() => localStorage.clear());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await begin(page);
+  await run(page, 6000);
+  expect(await pending()).toBe(0);
+  await expect(toggle).toHaveAttribute('aria-label', 'Play motion');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(toggle).toHaveAttribute('aria-label', 'Pause motion');
+  await run(page, 500);
+  expect(await pending()).toBe(1);
+  expect(errors).toEqual([]);
+};
+
+// The timeline, links, addresses and the keyboard all lead to the same places.
+jobs.finding = async ({ browser }) => {
+  const { page, errors } = await open(browser, url);
+  if (!(await staged(page))) return 'plain page: ordinary links';
+  const at = async id => { await wait(80); await run(page, 1800); expect(await here(page)).toBe(id); await expect(page.locator(`.dial a[href="#${id}"]`)).toHaveAttribute('aria-current', 'true'); };
+  await run(page, 2600);
+  await page.locator('.dial a', { hasText: 'Amazon' }).click();
+  await at('amazon');
+  expect(new URL(page.url()).hash).toBe('#amazon');
+  await page.keyboard.press('ArrowRight');
+  await at('berkeley');
+  await page.keyboard.press('ArrowLeft');
+  await at('amazon');
+  await page.evaluate(() => { location.hash = '#bair'; });
+  await at('berkeley');
+  await page.locator('h1 a').click();
+  await at('now');
+  await page.locator('.notes .dyed', { hasText: 'Ramp' }).click();
+  await at('ramp');
+  await page.locator('#contact .ways a').first().focus();
+  await at('contact');
+  for (const id of ['valkai', 'ramp', 'amazon', 'bair', 'games']) {
+    await page.goto('about:blank');
+    await page.goto(`${url}#${id}`);
+    await begin(page);
+    await at(id === 'bair' ? 'berkeley' : id);
+  }
+  expect(errors).toEqual([]);
+};
+
+// Turning a phone keeps the visitor on the same screen.
+jobs.turning = async ({ browser }) => {
+  const { page, errors } = await open(browser, url, VIEWS.phone);
+  if (!(await staged(page))) return 'plain page: ordinary scrolling';
+  await run(page, 2600);
+  await show(page, 'amazon', 1200);
+  for (const [width, height] of [[760, 390], [390, 760], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await wait(250);
+    await run(page, 600);
+    await wait(80);
+    await run(page, 1200);
+    expect(await here(page)).toBe('amazon');
+    expect(await wide(page)).toBe(0);
+  }
+  expect(errors).toEqual([]);
+};
+
+// With motion switched off every screen still shows what it should and nothing else, and what you set off yourself moves.
+jobs.still = async ({ browser }) => {
+  const { page, errors } = await open(browser, url, { ...VIEWS.phone, reducedMotion: 'reduce' }), notes = {};
+  if (!(await staged(page))) return 'plain page: nothing moves';
+  const pick = async id => {
+    await page.locator(`.dial a[href="#${id}"]`).dispatchEvent('click');
+    await wait(80); // the browser reports the scroll in its own time
+    await run(page, 700);
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.lab.step(window.lab.now + 1); }); // the page has stopped by now, so ask for one frame to look at
+  };
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('.scene')].filter(scene => +getComputedStyle(scene).opacity).map(scene => scene.id));
+  const pending = () => page.evaluate(() => window.lab.pending);
+  await run(page, 700);
+  await pick('berkeley'); // asks for its picture
+  await page.waitForLoadState('networkidle');
+  for (const id of ['valkai', 'berkeley', 'now', 'amazon', 'ramp', 'games', 'contact', 'thrustify']) {
+    await pick(id);
+    await expect.poll(shown).toEqual([id]);
+    const image = await page.screenshot(), hue = { valkai: 3, ramp: 58, berkeley: 217 }[id];
+    notes[id] = +(await painted(page, image, hue)).toFixed(3);
+    expect(notes[id], `${id}: the ribbon is ${hue === undefined ? 'drawn' : 'dyed'}`).toBeGreaterThan(0.1);
+  }
+  const flyer = page.locator('.flyer'), height = () => flyer.evaluate(el => el.getBoundingClientRect().y), home = await height();
+  await flyer.click({ force: true });
+  await run(page, 2500);
+  expect(await height(), 'without power it falls').toBeGreaterThan(home + 40);
+  await flyer.click({ force: true });
+  await run(page, 9000);
+  expect(Math.abs((await height()) - home), 'with power it comes back').toBeLessThan(2);
+  expect(await pending(), 'and everything is still again').toBe(0);
+  await pick('games');
+  const seen = () => page.evaluate(() => ['.role', '.score'].map(q => +getComputedStyle(document.querySelector(`#games ${q}`)).opacity));
+  await expect.poll(seen).toEqual([1, 0]);
+  await page.locator('.play').dispatchEvent('click');
+  await expect.poll(seen, 'on a phone the score takes the place of the role').toEqual([0, 1]);
+  await run(page, 9000);
+  await expect(page.locator('.play'), 'the game runs when you ask for it').toHaveText('Play again');
+  await run(page, 5000);
+  expect(await pending()).toBe(0);
+  expect(errors).toEqual([]);
+  return notes;
+};
+
+// The button is flown by the trained network. Without it, it falls; with it, it comes back.
+jobs.pilot = async ({ browser }) => {
+  const { page, errors } = await open(browser, url);
+  if (!(await staged(page))) return 'plain page: no flight';
+  await run(page, 2600);
+  await show(page, 'thrustify', 200);
+  await wait(500);
+  await run(page, 6000);
+  const flyer = page.locator('.flyer'), place = () => flyer.evaluate(el => { const box = el.getBoundingClientRect(); return { x: box.x + box.width / 2 - innerWidth / 2, y: box.y + box.height / 2 }; });
+  const home = await place();
+  expect(Math.abs(home.x), 'the div is centred').toBeLessThan(6);
+  const reach = await flyer.evaluate(el => { const a = el.getBoundingClientRect(), b = el.querySelector('svg').getBoundingClientRect(); return [a.left - b.left, a.top - b.top, b.right - a.right, b.bottom - a.bottom].map(Math.round); });
+  expect(reach, 'the jets sit around the button').toEqual([24, 24, 24, 24]);
+  await flyer.click({ force: true });
+  await expect(flyer).toHaveText('Turn on AI');
+  await run(page, 3000);
+  expect((await place()).y).toBeGreaterThan(home.y + 40);
+  await flyer.click({ force: true });
+  await expect(flyer).toHaveText('Turn off AI');
+  await run(page, 7000);
+  const back = await place();
+  expect(Math.hypot(back.x - home.x, back.y - home.y), 'it recovers').toBeLessThan(10);
+  expect(errors).toEqual([]);
+  return { home, back };
+};
+
+jobs.game = async ({ browser }) => {
+  const { page, errors } = await open(browser, url);
+  if (!(await staged(page))) return 'plain page: no game';
+  await run(page, 2600);
+  await show(page, 'games', 600);
+  await page.locator('.play').click();
+  await expect(page.locator('.play')).toHaveText('Stop');
+  await run(page, 300);
+  for (const key of ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowRight']) { await page.keyboard.press(key); await run(page, 260); }
+  expect(await here(page), 'arrow keys steer instead of changing screens').toBe('games');
+  const framed = () => page.locator('.play').evaluate(button => button.matches(':focus-visible'));
+  expect(await framed(), 'started with the mouse: no focus frame while the arrow keys steer').toBe(false);
+  await run(page, 9000);
+  await expect(page.locator('.play')).toHaveText('Play again');
+  await page.locator('.play').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.play')).toHaveText('Stop');
+  await run(page, 300);
+  await page.keyboard.press('ArrowDown');
+  expect(await framed(), 'started from the keyboard: the focus stays in sight').toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.play')).toHaveText('Play this one');
+  await page.keyboard.press('ArrowLeft');
+  await wait(80);
+  await run(page, 1800);
+  expect(await here(page)).toBe('berkeley');
+  expect(errors).toEqual([]);
+};
+
+// The rules of the game, played through by its own pathfinder: pieces count, the ribbon grows, and it never crosses itself.
+jobs['game rules'] = async () => {
+  const { Snake } = await import('../public/app/snake.js');
+  let seed = 7;
+  const snake = new Snake(18, 9, () => (seed = (seed * 16807) % 2147483647) / 2147483647), eaten = [];
+  snake.reset(true);
+  snake.oneat = n => eaten.push(n);
+  for (let n = 0; n < 900 && !snake.over; n++) {
+    snake.steer(...snake.think());
+    snake.update(1 / 6.4);
+    expect(new Set(snake.path.map(String)).size).toBe(snake.path.length);
+    snake.line().slice(1).forEach(([x, y], i) => { const [a, b] = snake.line()[i]; expect(Math.abs(x - a) + Math.abs(y - b)).toBeLessThan(1.001); });
+  }
+  expect(eaten.length).toBeGreaterThan(8);
+  expect(eaten).toEqual(eaten.map((_, i) => i + 1));
+  return { eaten: eaten.length, length: snake.path.length };
+};
+
+// Waves sent along the silk die away on every display: steady ones, ones that round their frames to whole milliseconds, and
+// ones that miss a frame now and then. Stepped by an uneven beat, a string can gain energy instead.
+jobs.ripples = async () => {
+  const { Ripple } = await import('../public/app/ripple.js'), left = {};
+  for (const beat of [[1000 / 60], [16, 17, 17], [16, 17], [1000 / 120], [8, 8, 9], [8, 9], [4, 4, 5], [7, 7, 7, 6], [1000 / 60, 1000 / 30], [50]]) {
+    const ripple = new Ripple(400), size = () => ripple.at.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+    let time = 0, most = 0;
+    for (let n = 0; time < 6000; n++) {
+      if (n % 40 === 0 && time < 2000) for (let k = 0; k < 400; k++) ripple.sway[k * 2 + 1] += 900 * Math.exp(-(((k - 90 - n) / 12) ** 2)) * (n % 80 ? -1 : 1);
+      ripple.update(beat[n % beat.length] / 1000, time < 300 && { k: 200, by: [60, -80] });
+      time += beat[n % beat.length];
+      most = Math.max(most, size());
+    }
+    expect(most, `${beat} ms: a wave you can see`).toBeGreaterThan(20);
+    expect(most, `${beat} ms: and no more than that`).toBeLessThan(140);
+    expect((left[beat.map(ms => +ms.toFixed(1))] = +size().toFixed(4)), `${beat} ms: gone a few seconds later`).toBeLessThan(0.5);
+  }
+  return { left };
+};
+
+// Dragging, by hand or with two fingers on a trackpad, works the ribbon. Dragging the timeline moves through the story.
+jobs.hands = async ({ browser }) => {
+  // Hands can be quicker than the page: a moving mouse, a press and a key before there is a ribbon to hold.
+  const eager = () => addEventListener('load', () => {
+    const at = { bubbles: true, isPrimary: true, pointerType: 'mouse', clientX: 500, clientY: 300 };
+    document.querySelector('.stage').dispatchEvent(new PointerEvent('pointermove', at));
+    document.querySelector('.surface').dispatchEvent(new PointerEvent('pointerdown', at));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  });
+  const { page, errors } = await open(browser, url, { before: eager });
+  if (!(await staged(page))) return 'plain page: nothing to hold';
+  const drag = async (from, to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8); await run(page, 16); }
+    await page.mouse.up();
+  };
+  const done = id => expect(page.locator(`#${id} .hint`)).toHaveClass(/is-done/);
+  await run(page, 2600);
+  for (const id of ['valkai', 'amazon']) {
+    await show(page, id, 1500);
+    const top = await page.evaluate(() => scrollY);
+    await drag([900, 280], [700, 290]);
+    await done(id);
+    expect(await page.evaluate(() => scrollY)).toBe(top);
+  }
+  await show(page, 'ramp', 1500);
+  await page.mouse.move(700, 280);
+  for (let i = 0; i < 6; i++) { await page.mouse.wheel(30, 0); await run(page, 16); }
+  await expect.poll(() => page.locator('#ramp .hint').getAttribute('class')).toMatch(/is-done/);
+  const rail = await page.locator('.dial').boundingBox(), y = rail.y + rail.height / 2;
+  await show(page, 'now', 900);
+  await drag([rail.x + 60, y], [rail.x + rail.width * 0.66, y]);
+  await run(page, 1500);
+  expect(['amazon', 'berkeley']).toContain(await here(page));
+  expect(errors).toEqual([]);
+};
+
+// A device that cannot keep up gets fewer pixels within a second or two. One that manages 30 frames a second keeps them all.
+jobs['slow device'] = async ({ browser }) => {
+  const { page, errors } = await open(browser, url, VIEWS.phone), pixels = () => page.evaluate(() => document.querySelector('.silk').width);
+  if (!(await staged(page))) return 'plain page: nothing to draw';
+  const all = await pixels(), visit = async (id, ms, hz) => { await page.locator(`.dial a[href="#${id}"]`).dispatchEvent('click'); await run(page, ms, hz); };
+  await run(page, 3000, 30);
+  await visit('ramp', 2000, 30);
+  expect(await pixels(), 'at 30 frames a second').toBe(all);
+  await visit('valkai', 1600, 10);
+  const fewer = await pixels();
+  expect(fewer, 'at 10 frames a second').toBeLessThan(all);
+  for (const id of ['contact', 'now', 'contact', 'now']) await visit(id, 2000, 5);
+  const least = await pixels();
+  expect(least, 'at 5 frames a second').toBeLessThan(fewer);
+  await visit('ramp', 2000, 5);
+  expect(await pixels(), 'there is a limit').toBe(least);
+  expect(await painted(page, await page.screenshot()), 'the ribbon is still drawn').toBeGreaterThan(0.02);
+  expect(errors).toEqual([]);
+  return { all, fewer, least };
+};
+
+// If the browser takes the graphics away the ribbon comes back with them. If they never come back, the plain page does.
+jobs.recovery = async ({ browser }) => {
+  const { page, errors } = await open(browser, url);
+  if (!(await staged(page))) return 'plain page: nothing to lose';
+  await run(page, 2600);
+  const lose = () => page.evaluate(() => { window.lost ||= document.querySelector('.silk').getContext('webgl2').getExtension('WEBGL_lose_context'); window.lost.loseContext(); });
+  await lose();
+  await wait(100);
+  await run(page, 200);
+  await page.evaluate(() => window.lost.restoreContext());
+  await wait(200);
+  await run(page, 600);
+  expect(await staged(page)).toBe(true);
+  expect(await painted(page, await page.screenshot()), 'the ribbon is drawn again').toBeGreaterThan(0.02);
+  await lose();
+  await expect.poll(() => staged(page), { timeout: 9000 }).toBe(false);
+  await whole(page);
+  expect(errors.filter(line => !/context/i.test(line))).toEqual([]);
+};
+
+// Pictures are heavy, so they are fetched only when their screen is near, and the handles in the copy change them.
+jobs.pictures = async ({ browser }) => {
+  const fetched = [], { page, errors } = await open(browser, url);
+  if (!(await staged(page))) return 'plain page: ordinary images';
+  page.on('request', request => /bair/.test(request.url()) && fetched.push(request.url()));
+  await run(page, 1500);
+  expect(fetched).toEqual([]);
+  await show(page, 'berkeley', 2500);
+  const [first, second] = [0, 1].map(n => page.locator('#berkeley button.dyed').nth(n));
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await second.click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  expect(fetched.length).toBe(2);
+  expect(errors).toEqual([]);
+};
+
+// Everything is still there, and readable, without the stage.
+const whole = async page => {
+  const text = await page.evaluate(() => [...document.querySelectorAll('.scene')].map(scene => { const box = scene.getBoundingClientRect(); return [scene.id, getComputedStyle(scene).opacity, box.height > 60, scene.innerText.trim().length > 40].join(' '); }));
+  expect(text).toHaveLength(8);
+  for (const line of text) expect(line).toMatch(/ 1 true true$/);
+};
+jobs['plain without scripts'] = async ({ browser, engine }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: 'dark', viewport: VIEWS.phone.viewport }), page = await context.newPage();
+  await page.goto(url);
+  for (const id of ['now', 'thrustify', 'valkai', 'ramp', 'amazon', 'berkeley', 'games', 'contact']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await expect(page.locator('body')).toHaveCSS('background-color', GROUND.dark);
+  await expect(page.locator('.switches')).toBeHidden();
+  await page.screenshot({ path: resolve(output, `${engine}-plain-no-scripts.png`) });
+};
+jobs['plain without WebGL'] = async ({ browser, engine }) => {
+  const context = await browser.newContext({ viewport: VIEWS.desktop.viewport }), page = await context.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : get.call(this, type, ...rest); }; });
+  await page.goto(url, { waitUntil: 'load' });
+  await expect.poll(() => staged(page)).toBe(false);
+  await whole(page);
+  expect(await wide(page)).toBe(0);
+  await page.locator('[data-switch=theme]').click();
+  await expect.poll(() => ground(page)).toBe(GROUND.dark);
+  if (engine === 'chromium') expect(await audit(page)).toEqual([]);
+  await page.screenshot({ path: resolve(output, `${engine}-plain-no-webgl.png`), fullPage: true });
+  expect(errors).toEqual([]);
+};
+jobs['plain with large text'] = async ({ browser, engine }) => {
+  for (const viewport of [VIEWS.phone.viewport, VIEWS.desktop.viewport]) {
+    const { page, errors } = await open(browser, url, { viewport });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.evaluate(() => dispatchEvent(new Event('resize')));
+    await run(page, 400);
+    expect(await staged(page)).toBe(false);
+    await whole(page);
+    expect(await wide(page)).toBe(0);
+    if (engine === 'chromium') expect(await audit(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  }
+};
+jobs['plain in high contrast and print'] = async ({ browser, engine }) => {
+  if (engine === 'chromium') {
+    const { page } = await open(browser, url, { forcedColors: 'active' });
+    expect(await staged(page)).toBe(false);
+    await whole(page);
+    await page.screenshot({ path: resolve(output, `${engine}-plain-high-contrast.png`) });
+  }
+  const { page } = await open(browser, url), was = await staged(page);
+  await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({ media: 'print' });
+  expect(await staged(page)).toBe(false);
+  await whole(page);
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  expect(await staged(page)).toBe(was);
+};
+
+jobs.addresses = async ({ browser }) => {
+  const { page, context } = await open(browser, url), get = path => context.request.get(new URL(path, url).href);
+  const pdf = await get('/resume.pdf');
+  expect(pdf.status()).toBe(200);
+  expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
+  expect((await get('/thrustify/')).status()).toBe(200);
+  for (const path of ['/ben-preview-v1.png', '/ben-preview-v2.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/favicon.svg', '/favicon-96.png', '/site.webmanifest', '/robots.txt', ...['preview-v1.jpg', 'preview-v1.mp4', 'source.zip'].map(name => `/thrustify/${name}`)]) expect((await get(path)).status(), path).toBe(200);
+  for (const [name, href] of [['GitHub', 'https://github.com/bshamloufard'], ['LinkedIn', 'https://www.linkedin.com/in/benshamloufard/'], ['Email', 'mailto:bshamloufard@berkeley.edu'], ['Résumé', '/resume.pdf']]) expect(await page.locator('.top .links a', { hasText: name }).getAttribute('href')).toBe(href);
+  const bytes = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.startTime < 1e3).map(e => e.name.split('/').pop()));
+  return { loaded: bytes };
+};
+
+let failed = 0;
 try {
   for (const engine of selected) {
-    activeBrowser = await engines[engine].launch();
-    for (const colorScheme of ['light', 'dark']) {
-      for (const [label, width, height] of [['desktop', 1440, 1000], ['phone', 390, 844], ['small-phone', 320, 740]]) {
-        const context = await activeBrowser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: 'reduce', hasTouch: label !== 'desktop' });
-        const page = await context.newPage();
-        await page.addInitScript(() => {
-          window.geometryCalls = 0;
-          const sample = SVGGeometryElement.prototype.getPointAtLength;
-          SVGGeometryElement.prototype.getPointAtLength = function (...args) { window.geometryCalls++; return sample.apply(this, args); };
-        });
-        const errors = [];
-        page.on('pageerror', error => errors.push(error.message));
-        page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-        page.on('requestfailed', request => errors.push(`${request.url()}: ${request.failure()?.errorText}`));
-        page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`); });
-        const response = await page.goto(url, { waitUntil: 'networkidle' });
-        expect(response.status()).toBe(200);
-        await expect(page.locator('h1')).toHaveText('Ben Shamloufard.');
-        await expect(page.locator('h1')).toBeVisible();
-        // Production loads precomputed paths instead of sampling on the device.
-        expect(await page.evaluate(() => window.geometryCalls)).toBe(0);
-        const screenshot = `${engine}-${label}-${colorScheme}.png`;
-        // Capture a completed paint before measuring inherited theme values.
-        // Headless WebKit can report unresolved custom properties before this.
-        await page.screenshot({ path: resolve(output, screenshot), fullPage: true, animations: 'disabled' });
-        await expect(page.locator('body')).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(21, 22, 23)' : 'rgb(250, 250, 250)');
-        const metrics = await page.evaluate(() => ({
-          overflow: document.documentElement.scrollWidth > innerWidth,
-          background: getComputedStyle(document.body).backgroundColor,
-          brokenImages: [...document.images].filter(img => !img.loading && (!img.complete || !img.naturalWidth)).map(img => img.src),
-          resourceBytes: performance.getEntriesByType('resource').reduce((sum, item) => sum + item.transferSize, 0),
-          domContentLoadedMs: Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd),
-        }));
-        expect(metrics.overflow).toBe(false);
-        expect(metrics.background).toBe(colorScheme === 'dark' ? 'rgb(21, 22, 23)' : 'rgb(250, 250, 250)');
-        expect(metrics.brokenImages).toEqual([]);
-        report.captures.push({ screenshot, engine, label, colorScheme, metrics });
-
-        // Focus first so headless Firefox has an active input target after capture.
-        await page.locator('#valkai summary').focus();
-        // Check native disclosure behavior and every expanded row at every width.
-        for (const id of ['valkai', 'ramp', 'amazon', 'bair', 'games']) {
-          await page.locator(`#${id} summary`).focus();
-          await page.locator(`#${id} summary`).click();
-          await expect(page.locator(`#${id}`)).toHaveAttribute('open', '');
-        }
-        await page.locator('#bair .project-images').scrollIntoViewIfNeeded();
-        await expect(page.locator('#bair img').nth(1)).toBeVisible();
-        await page.waitForFunction(() => [...document.querySelectorAll('#bair img')].every(img => img.complete && img.naturalWidth > 0));
-        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-        if (engine === 'chromium' && label !== 'small-phone') {
-          await page.screenshot({ path: resolve(output, `${engine}-${label}-${colorScheme}-expanded.png`), fullPage: true, animations: 'disabled' });
-          const accessibility = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-          report.checks.push({ check: 'accessibility', label, colorScheme, violations: accessibility.violations });
-          expect(accessibility.violations).toEqual([]);
-        }
-        expect(errors).toEqual([]);
-        await context.close();
+    const browser = await engines[engine](), queue = Object.entries(jobs).filter(([name]) => !only.length || only.some(word => name.includes(word)));
+    const work = async () => {
+      for (let next; (next = queue.shift()); ) {
+        const [name, job] = next, started = Date.now(), entry = { engine, check: name };
+        try { entry.notes = await job({ browser, engine }); entry.passed = true; } catch (error) { entry.passed = false; entry.error = error.message; failed++; }
+        entry.seconds = +((Date.now() - started) / 1000).toFixed(1);
+        report.checks.push(entry);
+        console.log(`${entry.passed ? 'passed' : 'FAILED'}  ${engine}  ${name}  ${entry.seconds}s${entry.passed ? '' : `\n${entry.error}`}`);
       }
-    }
-
-    const context = await activeBrowser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
-    const page = await context.newPage();
-    await page.goto(url);
-    const network = page.locator('.network-panel');
-    const packet = network.locator('.signal-packet').first();
-    const surfacePacket = page.locator('.surface-panel .signal-packet').first();
-    await expect(network).toHaveAttribute('data-motion', 'playing');
-    const initialPosition = await packet.getAttribute('transform');
-    const surfacePosition = await surfacePacket.getAttribute('transform');
-    await page.waitForTimeout(250);
-    expect(await packet.getAttribute('transform')).not.toBe(initialPosition);
-    expect(await surfacePacket.getAttribute('transform')).not.toBe(surfacePosition);
-    // Theme follows a live system change, manual choice persists, System restores it.
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
-    await page.getByLabel('Color theme').selectOption('light');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
-    await page.reload();
-    await expect(page.getByLabel('Color theme')).toHaveValue('light');
-    await page.getByLabel('Color theme').selectOption('system');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
-    // Pause, persistence, and system reduced-motion all stop the ambient layer.
-    await page.locator('#motion-toggle').focus();
-    await page.getByRole('button', { name: 'Pause background animation' }).click();
-    await expect(network).toHaveAttribute('data-motion', 'still');
-    await network.scrollIntoViewIfNeeded();
-    const frozenState = () => page.locator('.ambient-stage').locator('.signal-track, .signal-packet, .trace-line, .trace-glow, .node-lamp').evaluateAll(elements => elements.map(element => [element.getAttribute('transform'), element.getAttribute('style')]));
-    const pausedState = await frozenState();
-    const pausedPosition = await packet.getAttribute('transform');
-    await page.waitForTimeout(200);
-    expect(await packet.getAttribute('transform')).toBe(pausedPosition);
-    expect(await frozenState()).toEqual(pausedState);
-    await page.reload();
-    await expect(page.locator('#motion-toggle')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('#motion-toggle').focus();
-    await page.getByRole('button', { name: 'Resume background animation' }).click();
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(network).toHaveAttribute('data-motion', 'still');
-    await expect(page.locator('#motion-toggle')).toBeDisabled();
-    await network.scrollIntoViewIfNeeded();
-    const reducedPosition = await packet.getAttribute('transform');
-    await page.waitForTimeout(200);
-    expect(await packet.getAttribute('transform')).toBe(reducedPosition);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect(network).toHaveAttribute('data-motion', 'playing');
-    // The corner drawings stay fixed during scrolling; high contrast hides them.
-    await page.emulateMedia({ forcedColors: 'active' });
-    await expect(network).toHaveAttribute('data-motion', 'still');
-    await expect(page.locator('.ambient-stage')).toBeHidden();
-    const highContrastState = await frozenState();
-    await page.waitForTimeout(200);
-    expect(await frozenState()).toEqual(highContrastState);
-    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' });
-    // Keyboard and in-page links open the corresponding content.
-    await page.locator('#amazon summary').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#amazon')).toHaveAttribute('open', '');
-    await page.locator('a[href="#valkai"]').focus();
-    await page.locator('a[href="#valkai"]').click();
-    await expect(page.locator('#valkai')).toHaveAttribute('open', '');
-    const pdf = await context.request.get(`${url.replace(/\/$/, '')}/resume.pdf`);
-    expect(pdf.status()).toBe(200);
-    expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
-    expect(await page.getByRole('link', { name: 'GitHub', exact: true }).getAttribute('href')).toBe('https://github.com/bshamloufard');
-    // 200% text enlargement remains within the viewport.
-    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-    await context.close();
-
-    // Reading and native interactions continue to work without JavaScript.
-    const noJs = await activeBrowser.newContext({ javaScriptEnabled: false, colorScheme: 'dark' });
-    const noJsPage = await noJs.newPage();
-    await noJsPage.goto(url);
-    await noJsPage.locator('#bair summary').focus();
-    // Native keyboard activation also works while focus scrolls into view.
-    await noJsPage.keyboard.press('Enter');
-    await expect(noJsPage.locator('#bair .entry-content')).toBeVisible();
-    await expect(noJsPage.locator('body')).toHaveCSS('background-color', 'rgb(21, 22, 23)');
-    await expect(noJsPage.locator('.ambient-network')).toBeVisible();
-    await expect(noJsPage.locator('.signal-track').first()).toHaveCSS('opacity', '0');
-    await noJs.close();
-    report.checks.push({ engine, check: 'themes, visible animation, pause, reduced motion, high contrast, keyboard, resume, links, text enlargement, no JavaScript', passed: true });
-    await activeBrowser.close();
-    activeBrowser = undefined;
-    console.log(`${engine}: passed`);
+    };
+    await Promise.all(Array.from({ length: Math.min(4, Math.max(2, cpus().length)) }, work));
+    await browser.close();
   }
-  report.passed = true;
-} catch (error) {
-  report.passed = false;
-  report.error = error.stack;
-  process.exitCode = 1;
-  console.error(error);
 } finally {
-  await activeBrowser?.close();
-  server?.kill();
+  site.stop();
+  report.passed = !failed;
   await writeFile(resolve(output, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-  console.log(`Screenshots and report: ${output}`);
+  console.log(`${failed ? `${failed} failed. ` : 'All passed. '}Screenshots and report: ${output}`);
+  process.exitCode = failed ? 1 : 0;
 }

@@ -1,54 +1,71 @@
-# Performance review — September 12, 2026
+# Performance
 
-The animation paths, timing, opacity, gradient masks and placement are preserved. This update moves SVG curve sampling to build time, avoids redundant per-frame work, separates moving signals from the static drawings, and caches versioned assets in the browser.
+What the site costs to open and to keep moving, how to measure it again, and what has not been measured yet.
 
-## Measured comparison
+Last measured on December 31, 2026. The figures published here before then, including the 120 Hz MacBook Pro recordings, were for the previous design and no longer apply.
 
-Baseline: commit `27f238f`. Same local Chromium installation, viewport and theme, four-second recordings, two runs per condition. Phone simulation uses a 390 × 844 viewport, 2× pixel density and 4× CPU throttling. Desktop uses 1440 × 1000 with no CPU throttling. Values below are means of the two runs.
+## Opening it
 
-| Measure | Before | After |
+Three files are needed before the ribbon appears: the page with its styles inside, one script and one font. That is 112 KB, or about 60 KB from a host that compresses text.
+
+| | Laptop profile | Phone profile, processor slowed 4× |
 | --- | ---: | ---: |
-| Desktop main-thread work while playing | 43.1 ms/second | 36.5 ms/second |
-| Throttled-phone main-thread work while playing | 151.2 ms/second | 129.9 ms/second |
-| Throttled-phone longest startup task | 149.5 ms | 64.5 ms |
-| Initial requests in the local profile | 10 | 8 |
-| Paused animation DOM writes | 0 | 0 |
-| Layout shift score | 0 | 0 |
+| Largest text painted, the middle of nine openings | 224 ms | 168 ms |
+| Layout shift | 0 | 0 |
 
-The sampled frame intervals remained near 16.7 ms in both versions, with no intervals over 34 ms during the recordings. The improvement is additional processing headroom, not a claim that an already-smooth animation suddenly doubled its frame rate. Measurement probes and tracing add overhead; this is not total device CPU usage or a battery-life estimate. Physical iPhones, Android phones and Windows hardware have not been profiled here.
+The pages came from the same computer, so these times leave out the network.
 
-## High refresh rates and ProMotion
+The flight code (136 KB) is fetched when the browser is idle. The two lab pictures (about 430 KB each) wait until their stop is near, or a few seconds after opening for the first one unless the visitor saves data. Seeing everything downloads 1.1 MB.
 
-The follow-up update reuses each signal's native `SVGTransform` rather than allocating and parsing transform strings every frame. Motion uses elapsed timestamps at every browser-provided animation callback; there is no 60-fps cap. Native smooth anchor scrolling and touch manipulation preserve browser pan/pinch handling. Reduced motion disables smooth scrolling. No runtime packages or experimental browser settings were added.
+Everything in `/static/` is named after its contents and kept for a year, so a returning visitor downloads only the page.
 
-Measured on a real Apple M1 Pro MacBook Pro display configured at 120 Hz, with a visible Chromium browser. Five-second traces of the animated page gave:
+## Keeping it moving
 
-| Condition | Observed callback rate | Median interval | 95th percentile | Intervals over 1.5 frames |
-| --- | ---: | ---: | ---: | ---: |
-| Desktop | 120 Hz | 8.3 ms | 8.8 ms | 0 |
-| Phone viewport, 4× CPU throttle | 120 Hz | 8.3 ms | 9.1 ms | 0 |
+Script time for each frame, on average and for the slowest twentieth. A frame lasts 16.7 ms at 60 Hz and 8.3 ms at 120 Hz.
 
-Both paused recordings had zero animation mutations or paint work. The page has the same visual appearance: all 16 sampled desktop/phone, light/dark background frames matched the previous version pixel for pixel, including signal positions and lighting. These are short lab recordings with instrumentation overhead, not a guarantee of zero dropped frames on every device. The phone viewport is still running on the Mac, not on a physical iPhone. Raw results: `qa/promotion-native-transform/report.json`.
+| | Laptop profile | Phone profile, processor slowed 4× |
+| --- | ---: | ---: |
+| Opening screen, at rest | 0.9 ms, slowest 2.3 ms | 2.4 ms, slowest 6.4 ms |
+| Scrolling through everything | 3.5 ms, slowest 6.1 ms | 9.8 ms, slowest 16 ms |
+| Motion paused | nothing is drawn | nothing is drawn |
 
-Six-second recordings while repeatedly scrolling through expanded content also observed 120-Hz callbacks, with an 8.3-ms median and 9.0-ms 95th percentile in both viewports. The desktop recording had two intervals over 34 ms; the 4× CPU-throttled phone viewport had none. Scroll positions changed across 1,854 desktop pixels and 2,786 phone-viewport pixels while the background continued animating. These measurements include tracing overhead and do not isolate compositor presentation frames. Raw results: `qa/promotion-scrolling/report.json`.
+This is the script alone, on a virtual clock and without drawing, once the browser has had time to optimise it. The first moments of a visit cost more. The report also watches each state on the real clock, where a frame of scrolling took 6 ms on the laptop profile and 15 ms on the phone profile, plus 0.7 ms and 5 ms for styles and layout.
 
-The deterministic refresh-rate suite passes at 60, 120, 144 and 240 Hz, plus a changing 120→60→80→144→120-Hz sequence, in Chromium, Firefox and WebKit. It checks equal motion state at equal elapsed times, updates between 60-Hz boundaries, one scheduled loop, and pause/resume continuity. This validates timing logic, separately from the real-display measurements.
+All of it was taken in Chromium on a four-core Linux computer **without a graphics card**, where the processor also has to draw every pixel. That leaves 7 to 14 frames a second, so the frame rates in the report say nothing about a real phone or laptop. The computer is shared as well: the same code ran up to a third faster or slower at different hours. To judge a change, measure both builds one after the other.
 
-Safari and the operating system control actual refresh rates, power saving and thermal limits. There is no universally supported website opt-in that forces ProMotion. [WebKit's frame-rate explainer](https://webkit.github.io/explainers/animation-frame-rate/) describes the distinction between compositor-driven animation and page animation callbacks, along with proposed rate controls. The implementation uses supported browser behavior and follows the cadence it receives. Physical iPhone Safari has not been measured here.
+## How the work is kept small
 
-## Loading tradeoff
+- The script only works out where nine stripes lie: 400 points along each on a phone, 640 on larger screens. The graphics card lays the 120 or 168 threads and draws a smooth curve between the points.
+- At rest the ribbon only sways, so it is drawn 30 times a second. Paused, or in a hidden tab, nothing runs at all.
+- The drawing has at most about five megapixels on a large screen, and three pixels to the point on a phone.
+- A device that stays under 24 frames a second for a second or two gets fewer pixels and plainer curves, up to three times over. This profile triggers it, because the processor does the drawing.
+- The words are painted first. The graphics start two frames later.
+- Words are uncovered with a mask and never reflow.
+- The renderer avoids three things that are slow on Apple’s graphics chips. Shaders compile side by side, nothing uses flat interpolation ([browsers rewrite indices for it on Metal](https://chromium.googlesource.com/angle/angle/+/adaa3da39715972f740be97c7fbd70d0e35e4b5d)), and the screen is drawn in one go once everything off the screen is done. Only the prism has to stop and copy what lies behind it.
 
-Precomputed geometry removes hundreds of synchronous curve measurements from startup. Packing exact float32 samples adds approximately 5.4 KB to the combined gzip size of CSS/JavaScript versus the baseline, after minification. It is a deliberate CPU-versus-download tradeoff. The first-visit local uncompressed payload grows from 78.9 KB to 83.6 KB, while two script requests are removed, including the blocking theme request. Logos and photographs are unchanged.
+## Refresh rates
 
-Only build tools run esbuild. Visitors receive plain HTML, CSS and JavaScript with no runtime package. Content-hashed `/static/` assets receive a one-year immutable cache policy, so repeat visits can reuse them until their contents change. HTML is still revalidated to discover updates.
+Motion follows elapsed time and not the number of frames. `npm run qa:refresh` compares the ribbon at 60, 120, 144 and 240 Hz, at a changing rate and with uneven frames: at rest it is in the same place to within 0.01 of a pixel, and halfway through a scroll to within 3.
 
-## Validation and reproduction
+The browser and the operating system choose the actual rate. [WebKit’s frame-rate explainer](https://webkit.github.io/explainers/animation-frame-rate/) describes what Safari does with page animation and what may change.
 
-- `npm run build` checks asset references and geometry coverage.
-- `npm run qa` exercises Chromium, Firefox and WebKit at desktop, phone and small-phone sizes in light/dark mode, including zero runtime path sampling, accessibility, pause/reduced-motion behavior, keyboard controls and JavaScript-disabled reading.
-- `npm run performance` writes reusable lab measurements into `qa/performance/`.
-- `PERF_HEADED=1 npm run performance` measures in a visible Chromium window; `PERF_SCROLL=1` additionally exercises native smooth scrolling through expanded content while the animation runs. The observed cadence depends on the real display and browser.
-- `npm run qa:refresh` checks deterministic fixed/adaptive clocks and writes `qa/refresh-rate/report.json`. This also runs in Linux and Windows CI with the available browser engines.
-- `node scripts/visual-equivalence.mjs path/to/baseline/public dist` compares 16 matching animation frames. Visible signal transforms, trail offsets and node opacity must match exactly; pixel comparison permits up to 8/255 channel difference on fewer than 0.2% of pixels for compositor edge rounding. The observed maximum was 6/255 on about 0.1% of pixels.
+## Not measured yet
 
-The raw local before/after profiles are in `qa/performance-baseline/report.json` and `qa/performance-layers/report.json`. Screenshot artifacts are in `qa/visual-equivalence/` and `qa/optimized/`. These generated directories are intentionally excluded from Git.
+- **A real iPhone, iPad or Mac, or any graphics card.** On a Mac, run `PERF_HEADED=1 npm run performance`: it opens a visible window that uses the graphics card and the display’s own refresh rate, so its frame rates do mean something. For an iPhone, turn on Web Inspector in its Safari settings, connect it to a Mac, and record a Timeline from Safari’s Develop menu.
+- **Battery use and heat.**
+
+## Measure it again
+
+```sh
+npm run build
+npm run performance
+```
+
+The report is saved in `qa/performance/report.json`. Close other programs first; a busy computer gives slower numbers.
+
+| Option | What it does |
+| --- | --- |
+| `PERF_HEADED=1` | Uses a visible window, the graphics card and the real display |
+| `PERF_SECONDS=3` | How long to watch each state |
+| `PERF_REPEATS=2` | How often to repeat everything |
+| `PERF_NAME=before` | Saves to `qa/before/`, to keep a result for comparison |
