@@ -108,14 +108,17 @@ jobs.theme = async ({ browser }) => {
   // The colours take a second to change. A tap in the meantime still counts, wherever it lands.
   const middle = async item => { const { x, y, width, height } = await item.boundingBox(); return [x + width / 2, y + height / 2]; };
   const there = await middle(toggle), motion = await middle(page.locator('[data-switch=motion]'));
-  for (const tap of [at => page.mouse.click(...at), at => page.touchscreen.tap(...at)]) for (const pause of [0, 60, 300]) {
+  await page.evaluate(() => { window.turns = 0; new MutationObserver(() => window.turns++).observe(document.documentElement, { attributeFilter: ['data-theme'] }); });
+  const turns = () => page.evaluate(() => window.turns);
+  let taps = 0;
+  for (const tap of [at => page.mouse.click(...at), at => page.touchscreen.tap(...at)]) for (const pause of [0, 60, 300, 900]) {
     await tap(there); await wait(pause); await tap(there);
-    await wait(1500);
-    expect(await ground(page), `there and back, ${pause} ms apart`).toBe(GROUND.light);
+    await expect.poll(turns, `two taps, ${pause} ms apart`).toBe(taps += 2);
+    expect(await ground(page), 'there and back').toBe(GROUND.light);
   }
-  await page.mouse.click(...there); await wait(300); await page.mouse.click(...motion); await wait(300);
+  await page.mouse.click(...there); await wait(300); await page.mouse.click(...motion);
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('is-still')), 'another button works too').toBe(true);
   expect(await ground(page)).toBe(GROUND.dark);
-  expect(await page.evaluate(() => document.documentElement.classList.contains('is-still')), 'another button works too').toBe(true);
   expect(errors).toEqual([]);
 };
 
@@ -280,6 +283,13 @@ jobs.pilot = async ({ browser }) => {
   const back = await place();
   expect(Math.hypot(back.x - home.x, back.y - home.y), 'it recovers').toBeLessThan(10);
   expect(errors).toEqual([]);
+  // If the pilot never arrives there is no button, and nothing asks you to throw it.
+  const without = await open(browser, url, { before: () => { const { fetch } = window; window.fetch = address => (/pilot/.test(address) ? Promise.reject(new Error('gone')) : fetch(address)); } });
+  await run(without.page, 2600);
+  await show(without.page, 'thrustify', 200);
+  await expect(without.page.locator('.flyer'), 'no pilot, no button').toBeHidden();
+  await expect(without.page.locator('#thrustify .hint')).toHaveClass(/is-done/);
+  expect(without.errors).toEqual([]);
   return { home, back };
 };
 
@@ -389,8 +399,10 @@ jobs.hands = async ({ browser }) => {
 };
 
 // A device that cannot keep up gets fewer pixels within a second or two. One that manages 30 frames a second keeps them all.
+// Browsers never call such a device idle, and it must get everything that waits for a quiet moment all the same.
 jobs['slow device'] = async ({ browser }) => {
-  const { page, errors } = await open(browser, url, VIEWS.phone), pixels = () => page.evaluate(() => document.querySelector('.silk').width);
+  const before = () => { window.requestIdleCallback = (run, { timeout } = {}) => timeout && setTimeout(run, timeout); };
+  const { page, errors } = await open(browser, url, { ...VIEWS.phone, before }), pixels = () => page.evaluate(() => document.querySelector('.silk').width);
   if (!(await staged(page))) return 'plain page: nothing to draw';
   const all = await pixels(), visit = async (id, ms, hz) => { await page.locator(`.dial a[href="#${id}"]`).dispatchEvent('click'); await run(page, ms, hz); };
   await run(page, 3000, 30);
@@ -405,6 +417,8 @@ jobs['slow device'] = async ({ browser }) => {
   await visit('ramp', 2000, 5);
   expect(await pixels(), 'there is a limit').toBe(least);
   expect(await painted(page, await page.screenshot()), 'the ribbon is still drawn').toBeGreaterThan(0.02);
+  const arrived = () => page.evaluate(() => performance.getEntriesByType('resource').filter(({ name }) => /flight|pilot/.test(name)).length);
+  await expect.poll(arrived, 'the button has its pilot').toBe(2);
   expect(errors).toEqual([]);
   return { all, fewer, least };
 };

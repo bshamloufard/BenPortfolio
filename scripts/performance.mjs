@@ -111,6 +111,7 @@ try {
     console.log(device, run, JSON.stringify(load));
     const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
     for (const [state, start] of Object.entries(STATES)) {
+      if (state === 'button in flight') await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => /pilot/.test(name)), null, { polling: 100 });
       await start(page); await wait(state === 'button in flight' || state === 'motion paused' ? 1400 : 200);
       await page.evaluate(() => {
         const lab = window.lab; lab.gaps = []; lab.drawn = 0; lab.last = 0; lab.watching = true;

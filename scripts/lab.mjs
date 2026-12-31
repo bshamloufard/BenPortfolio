@@ -99,10 +99,11 @@ export const scenes = page => page.evaluate(() => [...document.querySelectorAll(
 // Scrolls to a scene the way a visitor would, and waits for the browser to report it.
 export async function show(page, id, ms = 3200) {
   await page.evaluate(id => new Promise(done => {
-    const step = Math.min(900, Math.max(520, document.querySelector('.stage').clientHeight * 0.88)), top = [...document.querySelectorAll('.scene')].findIndex(scene => scene.id === id) * step;
-    addEventListener('scroll', () => done(), { once: true });
-    setTimeout(done, 250);
+    const step = Math.min(900, Math.max(520, document.querySelector('.stage').clientHeight * 0.88)), top = [...document.querySelectorAll('.scene')].findIndex(scene => scene.id === id) * step, from = scrollY;
     scrollTo(0, top);
+    if (Math.abs(scrollY - from) < 1) return done();
+    addEventListener('scroll', () => done(), { once: true }); // most of a second later when the computer is busy
+    setTimeout(done, 5000);
   }), id);
   await run(page, 900);
   await wait(60);

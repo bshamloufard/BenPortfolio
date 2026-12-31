@@ -771,18 +771,18 @@ function turn() {
   mixDyes();
   if (silk && up && queued >= 0) frame(performance.now(), true); // in the new colours before the page is shown again
 }
+let change;
 $('[data-switch=theme]').addEventListener('click', () => {
   if (!document.startViewTransition || isCalm()) return turn();
-  // Meanwhile a picture stands in for the page. A tap ends the change at once and then lands where it was meant to.
-  const change = document.startViewTransition(turn),
-    tap = e => {
-      if (e.target !== root) return;
-      change.skipTransition();
-      change.finished.then(() => document.elementFromPoint(e.clientX, e.clientY)?.closest('a, button')?.click());
-    };
-  root.addEventListener('click', tap);
+  change = document.startViewTransition(turn);
   change.ready.catch(() => {}); // cut short before it was on screen
-  change.finished.finally(() => root.removeEventListener('click', tap));
+});
+// While the colours change, a picture stands in for the page. A tap on it ends the change and lands where it was meant to.
+root.addEventListener('click', async e => {
+  if (e.target !== root || !change) return;
+  change.skipTransition();
+  await change.finished;
+  document.elementFromPoint(e.clientX, e.clientY)?.closest('a, button')?.click();
 });
 prefersDark.addEventListener('change', () => {
   mixDyes();
@@ -884,13 +884,16 @@ function hangHandles() {
 const later = window.requestIdleCallback || (run => setTimeout(run, 600));
 function furnishLater() {
   if (scenes.includes(thrustify))
-    later(() =>
-      flight.load(canvas.dataset.flight, canvas.dataset.pilot).then(
-        () => wake(),
-        () => {
-          flyer.hidden = true;
-        },
-      ),
+    later(
+      () =>
+        flight.load(canvas.dataset.flight, canvas.dataset.pilot).then(
+          () => wake(),
+          () => {
+            flyer.hidden = true;
+            used(thrustify); // nothing left to throw
+          },
+        ),
+      { timeout: 2000 }, // a device that is busy drawing every frame is never idle
     );
   else flyer.hidden = true;
   if (!navigator.connection?.saveData) setTimeout(() => cloths[0] && fetchPicture(cloths[0].pictures[0]), 3500);

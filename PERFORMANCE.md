@@ -15,7 +15,7 @@ Three files are needed before the ribbon appears: the page with its styles insid
 
 The pages came from the same computer, so these times leave out the network.
 
-The flight code (136 KB) is fetched when the browser is idle. The two lab pictures (about 430 KB each) wait until their stop is near, or a few seconds after opening for the first one unless the visitor saves data. Seeing everything downloads 1.1 MB.
+The flight code (136 KB) is fetched when the browser is idle, or after two seconds if it never is. The two lab pictures (about 430 KB each) wait until their stop is near, or a few seconds after opening for the first one unless the visitor saves data. Seeing everything downloads 1.1 MB.
 
 Everything in `/static/` is named after its contents and kept for a year, so a returning visitor downloads only the page.
 
