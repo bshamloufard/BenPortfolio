@@ -31,7 +31,7 @@ export async function serve(directory, port) {
 // Runs before the page's own scripts. Frames are handed out back to back on a virtual clock, and only the last one of a
 // run is drawn, so every check sees exactly the same animation and none of them depends on how fast this machine draws.
 function clock() {
-  const queue = new Map(), lab = (window.lab = { now: 1, frames: 0, most: 0, blocking: [] });
+  const queue = new Map(), lab = (window.lab = { now: 1, frames: 0, most: 0, blocking: [] }), frame = window.requestAnimationFrame.bind(window);
   let id = 0, drawn = true;
   performance.now = () => lab.now;
   window.requestAnimationFrame = callback => {
@@ -51,6 +51,10 @@ function clock() {
     };
   }
   Object.defineProperty(lab, 'pending', { get: () => queue.size });
+  lab.settled = () => new Promise(done => {
+    frame(() => frame(() => frame(() => done())));
+    setTimeout(done, 3000);
+  });
   lab.step = (time, draws = true) => {
     lab.now = time;
     drawn = draws;
@@ -74,11 +78,15 @@ function clock() {
 }
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
-// The page shows its words for two frames before it starts anything else. Sizes and fonts are reported in real time.
+// Sizes, fonts and scrolling are reported in real time: soon, or most of a second later when the computer is busy. Three of
+// the browser's own frames later, everything that has happened so far has been reported.
+export const settled = page => page.evaluate(() => window.lab?.settled());
+// The page shows its words for two frames before it starts anything else.
 export async function begin(page) {
   await page.evaluate(() => { for (let n = 0; n < 2; n++) window.lab?.step(window.lab.now, false); });
   await page.evaluate(() => document.fonts?.ready.then(() => {}));
   await wait(150);
+  await settled(page);
 }
 // Opens the page on the virtual clock, collecting anything that goes wrong.
 export async function open(browser, url, { path = '', still = true, before, ...options } = {}) {
@@ -104,11 +112,11 @@ export async function show(page, id, ms = 3200) {
     const step = Math.min(900, Math.max(520, document.querySelector('.stage').clientHeight * 0.88)), top = [...document.querySelectorAll('.scene')].findIndex(scene => scene.id === id) * step, from = scrollY;
     scrollTo(0, top);
     if (Math.abs(scrollY - from) < 1) return done();
-    addEventListener('scroll', () => done(), { once: true }); // most of a second later when the computer is busy
+    addEventListener('scroll', () => done(), { once: true });
     setTimeout(done, 5000);
   }), id);
   await run(page, 900);
-  await wait(60);
+  await settled(page);
   await run(page, ms);
 }
 export { wait };

@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
 import { resolve } from 'node:path';
-import { engines, selected, VIEWS, serve, open, begin, run, show, here, staged, scenes, wait } from './lab.mjs';
+import { engines, selected, VIEWS, serve, open, begin, run, show, here, staged, scenes, settled, wait } from './lab.mjs';
 
 const supplied = process.argv[2];
 const output = resolve('qa', process.env.QA_NAME || 'latest');
@@ -174,7 +174,7 @@ jobs.motion = async ({ browser }) => {
 jobs.finding = async ({ browser }) => {
   const { page, errors } = await open(browser, url);
   if (!(await staged(page))) return 'plain page: ordinary links';
-  const at = async id => { await wait(80); await run(page, 1800); expect(await here(page)).toBe(id); await expect(page.locator(`.dial a[href="#${id}"]`)).toHaveAttribute('aria-current', 'true'); };
+  const at = async id => { await settled(page); await run(page, 1800); expect(await here(page)).toBe(id); await expect(page.locator(`.dial a[href="#${id}"]`)).toHaveAttribute('aria-current', 'true'); };
   await run(page, 2600);
   await page.locator('.dial a', { hasText: 'Amazon' }).click();
   await at('amazon');
@@ -269,7 +269,7 @@ jobs.timeline = async ({ browser }) => {
   await stop('now').click();
   await run(page, 1500);
   await stop('contact').focus(); // seven stops away
-  await wait(100);
+  await settled(page);
   await run(page, 1000);
   expect(Math.abs(await off('contact')), 'what has the focus is in sight').toBeLessThan(half - 20);
   expect([await dyed('games'), await dyed('contact')], 'plain silk above one name, all the threads above the other').toEqual([false, true]);
@@ -305,7 +305,7 @@ jobs.focus = async ({ browser }) => {
       const item = items.nth(n), before = await here(page);
       if (!(await item.evaluate(el => el.offsetWidth))) continue;
       await item.focus();
-      await wait(50); // the browser reports a scroll in its own time
+      await settled(page);
       await run(page, 600);
       if ((await here(page)) !== before) await run(page, 800);
       const where = await item.evaluate(el => {
@@ -334,9 +334,9 @@ jobs.turning = async ({ browser }) => {
   await show(page, 'amazon', 1200);
   for (const [width, height] of [[760, 390], [390, 760], [320, 568]]) {
     await page.setViewportSize({ width, height });
-    await wait(250);
+    await settled(page);
     await run(page, 600);
-    await wait(80);
+    await settled(page);
     await run(page, 1200);
     expect(await here(page)).toBe('amazon');
     expect(await wide(page)).toBe(0);
@@ -350,7 +350,7 @@ jobs.still = async ({ browser }) => {
   if (!(await staged(page))) return 'plain page: nothing moves';
   const pick = async id => {
     await page.locator(`.dial a[href="#${id}"]`).dispatchEvent('click');
-    await wait(80); // the browser reports the scroll in its own time
+    await settled(page);
     await run(page, 700);
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.lab.step(window.lab.now + 1); }); // the page has stopped by now, so ask for one frame to look at
   };
@@ -421,32 +421,60 @@ jobs.pilot = async ({ browser }) => {
 };
 
 jobs.game = async ({ browser }) => {
-  const { page, errors } = await open(browser, url);
+  const { page, errors } = await open(browser, url), play = page.locator('.play'), framed = button => button.evaluate(el => el.matches(':focus-visible'));
   if (!(await staged(page))) return 'plain page: no game';
-  await run(page, 2600);
-  await show(page, 'games', 600);
-  await page.locator('.play').click();
-  await expect(page.locator('.play')).toHaveText('Stop');
+  const start = async page => { await run(page, 2600); await show(page, 'games', 600); };
+  const lose = async () => { await page.evaluate(() => { const { lab } = window, until = lab.now + 9000, button = document.querySelector('.play'); while (button.textContent !== 'Play again' && lab.now < until) lab.step(lab.now + 16, false); }); await expect(play).toHaveText('Play again'); };
+  const key = async (name, ms = 1000) => { await page.keyboard.down(name); await settled(page); await run(page, ms); return here(page); }, swipes = () => page.locator('.surface').evaluate(el => getComputedStyle(el).touchAction);
+  await start(page);
+  await play.click();
+  await expect(play).toHaveText('Stop');
   await run(page, 300);
-  for (const key of ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowRight']) { await page.keyboard.press(key); await run(page, 260); }
+  for (const name of ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowRight']) { await page.keyboard.press(name); await run(page, 260); }
   expect(await here(page), 'arrow keys steer instead of changing screens').toBe('games');
-  const framed = () => page.locator('.play').evaluate(button => button.matches(':focus-visible'));
-  expect(await framed(), 'started with the mouse: no focus frame while the arrow keys steer').toBe(false);
-  await run(page, 9000);
-  await expect(page.locator('.play')).toHaveText('Play again');
-  await page.locator('.play').focus();
+  expect(await framed(play), 'started with the mouse: no focus frame while the arrow keys steer').toBe(false);
+
+  await lose(); // most games end in the middle of a turn
+  expect(await swipes(), 'swipes still belong to the game').toBe('none');
+  expect(await key('ArrowRight'), 'a key that comes too late does not change the screen').toBe('games');
+  expect(await key('ArrowRight'), 'nor does one that is still held down').toBe('games');
+  expect(await swipes(), 'and a moment later they scroll again').toBe('pan-y pinch-zoom');
+  await page.keyboard.up('ArrowRight');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.play')).toHaveText('Stop');
+  await expect(play, 'the hands are still on the keyboard').toHaveText('Stop');
   await run(page, 300);
-  await page.keyboard.press('ArrowDown');
-  expect(await framed(), 'started from the keyboard: the focus stays in sight').toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.play')).toHaveText('Play this one');
-  await page.keyboard.press('ArrowLeft');
-  await wait(80);
-  await run(page, 1800);
-  expect(await here(page)).toBe('berkeley');
+  await lose();
+  await run(page, 1000);
+  expect(await key('ArrowRight', 1800), 'then the arrow keys change screens again').toBe('contact');
   expect(errors).toEqual([]);
+
+  const keys = await open(browser, url), button = keys.page.locator('.play'); // someone who never touches a mouse
+  await start(keys.page);
+  await button.focus();
+  await keys.page.keyboard.press('Enter');
+  await expect(button).toHaveText('Stop');
+  await run(keys.page, 300);
+  await keys.page.keyboard.press('ArrowDown');
+  expect(await framed(button), 'started from the keyboard: the focus stays in sight').toBe(true);
+  await keys.page.keyboard.press('Escape');
+  await expect(button).toHaveText('Play this one');
+  await keys.page.keyboard.press('ArrowLeft');
+  await settled(keys.page);
+  await run(keys.page, 1800);
+  expect(await here(keys.page)).toBe('berkeley');
+  expect(keys.errors).toEqual([]);
+
+  const phone = await open(browser, url, VIEWS.phone), words = () => phone.page.locator('#games .arcade').textContent();
+  await start(phone.page);
+  const before = await words();
+  await phone.page.locator('.play').click();
+  await run(phone.page, 600);
+  expect(await words()).not.toBe(before);
+  await phone.page.setViewportSize({ width: 760, height: 390 }); // a new board
+  await settled(phone.page);
+  await run(phone.page, 1500);
+  expect(await words(), 'turning the phone ends the game, and says so').toBe(before);
+  expect(phone.errors).toEqual([]);
 };
 
 // The rules of the game, played through by its own pathfinder: pieces count, the ribbon grows, and it never crosses itself.

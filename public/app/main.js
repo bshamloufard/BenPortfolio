@@ -501,7 +501,7 @@ function furnish(dt, calm) {
     bead.style.cssText = `opacity:${smooth(b).toFixed(3)};width:${size}px;height:${size}px;transform:translate(${x - size / 2}px,${y - size / 2}px) rotate(45deg) scale(${beat.toFixed(3)});background:var(--${dye})`;
   }
   const scene = scenes[round(at)],
-    grip = scene.snake?.manual && !scene.snake.over ? 'play' : held && !held.pull ? 'held' : scene.drag ? 'drag' : '';
+    grip = scene === games && playing() ? 'play' : held && !held.pull ? 'held' : scene.drag ? 'drag' : '';
   if (stage.dataset.grip !== grip) stage.dataset.grip = grip;
 }
 /* ---------- Hands ---------- */
@@ -690,12 +690,16 @@ addEventListener('hashchange', () => {
 addEventListener('keydown', e => {
   if (!up || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, .facts[tabindex]')) return;
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (snake.manual && !snake.over && scenes[round(at)] === games) {
-    if (arrow) {
-      e.preventDefault();
-      steer(...arrow);
-    } else if (e.key === 'Escape') play(false);
-    return;
+  if (snake.manual && scenes[round(at)] === games) {
+    if (e.key === 'Escape') return play(false);
+    if (e.key === 'Enter' && snake.over && e.target === document.body) return play(true); // the hands are still on the keyboard
+    if (playing() || e.repeat) {
+      if (arrow) {
+        e.preventDefault();
+        steer(...arrow);
+      }
+      return;
+    }
   }
   if (arrow?.[0] && e.target !== flyer) {
     e.preventDefault();
@@ -723,6 +727,9 @@ $$('.dyed').forEach(link => {
 const button = $('.play'),
   score = $('.score'),
   touch = matchMedia('(pointer: coarse)');
+let ended = 0;
+// Most games end in the middle of a turn. The next key or swipe is still meant for the game, so it does not change the screen.
+const playing = () => snake.manual && (!snake.over || performance.now() - ended < 900);
 function steer(x, y) {
   frozen = false;
   snake.steer(x, y);
@@ -747,6 +754,8 @@ snake.oneat = n => {
 };
 snake.onover = (n, manual) => {
   if (manual) {
+    ended = performance.now();
+    wake(1200);
     button.textContent = 'Play again';
     score.textContent = `${n} ${n === 1 ? 'piece' : 'pieces'}.`;
   } else
@@ -754,6 +763,7 @@ snake.onover = (n, manual) => {
       if (snake.over && !snake.manual) snake.reset();
     }, 900);
 };
+snake.onstop = () => play(false); // the board has changed under the game, because the phone was turned
 
 /* ---------- Switches ---------- */
 function turn() {

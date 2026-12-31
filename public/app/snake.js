@@ -42,11 +42,11 @@ export class Snake {
     this.serve();
   }
   resize(cols, rows) {
-    if (cols !== this.cols || rows !== this.rows) {
-      this.cols = cols;
-      this.rows = rows;
-      this.reset();
-    }
+    if (cols === this.cols && rows === this.rows) return;
+    const { manual } = this;
+    Object.assign(this, { cols, rows });
+    this.reset();
+    if (manual) this.onstop?.();
   }
   get head() {
     return this.path.at(-1);
