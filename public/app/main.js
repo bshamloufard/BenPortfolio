@@ -948,7 +948,8 @@ function begin() {
     c.at = n < at ? 2 : 0;
   });
   if (!at && !root.classList.contains('is-elsewhere')) captions[0].at = 1;
-  captions[0].el.addEventListener('animationend', () => captions[0].el.classList.remove('is-arriving'), { once: true });
+  const [opening] = captions;
+  opening.el.addEventListener('animationend', () => opening.done && opening.el.classList.remove('is-arriving'), { once: true });
   new ResizeObserver(() => {
     view.W = 0;
     wake();

@@ -28,7 +28,7 @@ export class Dial {
     this.listen();
   }
   attach(silk) {
-    this.ribbon = silk.ribbon(THREADS, M, innerWidth < 700 ? 1 : 2); // on a phone the points are already close together
+    this.ribbon = silk.ribbon(THREADS, M, innerWidth < 700 ? 1 : 2, true); // on a phone the points are already close together
     this.ribbon.shadow = 0.22;
   }
   layout(view) {

@@ -193,7 +193,8 @@ export class Silk {
   }
 
   // threads: how many each stripe holds. samples: points along the ribbon (1023 at most), each drawn in so many parts.
-  ribbon(threads, samples, parts = 2) {
+  // flat: it never passes over itself.
+  ribbon(threads, samples, parts = 2, flat = false) {
     const { gl } = this,
       G = threads.length,
       rows = threads.map((n, g) => [g, 0, 1 / n, 1]); // an opaque backing for each stripe
@@ -217,22 +218,23 @@ export class Silk {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
     // Quads are laid step by step along the ribbon: so many rows of them, each so many parts long.
+    // A flat one is laid thread by thread, so where its quads meet, one thread never shows through the next.
     const lay = (count, skip) => {
       const quads = (steps - 1) / skip,
         index = new Uint32Array(count * quads * 6),
         vao = gl.createVertexArray();
-      let i = 0;
-      for (let n = 0; n < steps - 1; n += skip)
-        for (let r = 0; r < count; r++) {
-          const a = (r * steps + n) * 2,
-            b = a + skip * 2;
-          index[i++] = a;
-          index[i++] = a + 1;
-          index[i++] = b;
-          index[i++] = a + 1;
-          index[i++] = b + 1;
-          index[i++] = b;
-        }
+      for (let q = 0, i = 0; q < count * quads; q++) {
+        const n = flat ? q % quads : Math.floor(q / count),
+          r = flat ? Math.floor(q / quads) : q % count,
+          a = (r * steps + n * skip) * 2,
+          b = a + skip * 2;
+        index[i++] = a;
+        index[i++] = a + 1;
+        index[i++] = b;
+        index[i++] = a + 1;
+        index[i++] = b + 1;
+        index[i++] = b;
+      }
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.enableVertexAttribArray(0);

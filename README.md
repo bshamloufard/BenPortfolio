@@ -107,6 +107,7 @@ npm run qa
 
 - finding your way by timeline, links, addresses and keyboard, and turning a phone
 - that whatever has the keyboard’s focus is in sight, with the whole ring around it
+- that the first screen on a phone, which looks complete, says that there is more
 - the flight, the game, dragging, and changing pictures
 - saved preferences, paused motion, lost and restored graphics, and a device that cannot keep up
 - every version of the plain page

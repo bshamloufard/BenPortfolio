@@ -50,7 +50,7 @@ const words = page => page.evaluate(() => {
   const root = document.documentElement, scene = document.getElementById(root.dataset.scene), box = scene.getBoundingClientRect(), rect = q => document.querySelector(q).getBoundingClientRect();
   const parts = [...scene.querySelectorAll('.head > *, .notes > *, .ways > *, .facts')].filter(el => el.getBoundingClientRect().width);
   return {
-    opacity: getComputedStyle(scene).opacity, arrived: !scene.classList.contains('is-moving'), under: Math.round(box.top - rect('.top').bottom), over: Math.round(rect('.dial').top - box.bottom),
+    opacity: getComputedStyle(scene).opacity, arrived: !scene.classList.contains('is-moving'), under: Math.round(box.top - rect('.top').bottom), over: Math.round(rect('.dial').top - box.bottom + parseFloat(getComputedStyle(scene).paddingBottom)),
     cut: parts.filter(el => el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1).map(el => el.textContent.trim().slice(0, 40)),
   };
 });
@@ -198,6 +198,44 @@ jobs.finding = async ({ browser }) => {
     await at(id === 'bair' ? 'berkeley' : id);
   }
   expect(errors).toEqual([]);
+};
+
+// On a phone the first screen looks complete, so it says that there is more, in the one place that is still empty.
+jobs.invitation = async ({ browser }) => {
+  for (const size of ['phone', 'small-phone']) {
+    const { page, context, errors } = await open(browser, url, VIEWS[size]);
+    if (!(await staged(page))) return 'plain page: scrolls like any other';
+    const clear = q => page.locator(q).evaluate(el => +getComputedStyle(el).opacity);
+    const faded = q => page.locator(q).evaluate(el => { el.getAnimations().forEach(fade => fade.finish()); return +getComputedStyle(el).opacity; }); // a busy browser is late with its fades
+    await expect.poll(() => page.locator('#now').evaluate(el => el.getAnimations().every(one => one.playState === 'finished'))).toBe(true);
+    await wait(100); // the words have arrived, but no frame has been drawn yet
+    expect(await clear('#now'), 'the opening words stay until the stage takes over').toBe(1);
+    await run(page, 2600);
+    const { words, links, strip, name, screen } = await page.evaluate(() => {
+      const box = node => { const r = document.createRange(); r.selectNodeContents(node); const { left, right, top, bottom } = r.getBoundingClientRect(); return { left, right, top, bottom }; };
+      const name = box(document.querySelector('.dial a'));
+      return { words: box(document.querySelector('#now .hint')), links: box(document.querySelector('.notes .links')), strip: innerWidth / 2 - 48, name, screen: innerHeight };
+    });
+    expect(await clear('#now .hint')).toBe(1);
+    expect(words.left, 'on the screen').toBeGreaterThan(18);
+    expect(words.top, 'under the links').toBeGreaterThan(links.bottom);
+    expect(words.right, 'in front of the ribbon, which begins with a slant').toBeLessThan(strip - 4);
+    expect(Math.abs(words.bottom - name.bottom), 'on one line with the names').toBeLessThan(1.5);
+    expect(words.bottom).toBeLessThan(screen - 10);
+
+    await page.locator('.dial a[href="#contact"]').focus(); // the strip moves to where the words are
+    await run(page, 900);
+    expect(await faded('#now .hint'), 'it makes room').toBe(0);
+    await page.evaluate(() => document.activeElement.blur());
+    await run(page, 900);
+    expect(await faded('#now .hint'), 'and is back').toBe(1);
+    await show(page, 'thrustify');
+    await show(page, 'now');
+    expect(await faded('#now .hint'), 'whoever has scrolled knows').toBe(0);
+    expect(await clear('#now')).toBe(1);
+    expect(errors).toEqual([]);
+    await context.close();
+  }
 };
 
 // The timeline travels to the stop you pick, and shows the one that has the focus. Names and ribbon stay together.

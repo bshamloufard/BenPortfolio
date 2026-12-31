@@ -41,6 +41,8 @@ function clock() {
   };
   window.cancelAnimationFrame = key => queue.delete(key);
   window.requestIdleCallback = callback => setTimeout(callback, 1);
+  // Now and then a browser reports a mouse in the corner where there is none, and the light on the silk would follow it.
+  addEventListener('pointermove', event => { if (event.isTrusted && !event.clientX && !event.clientY) event.stopImmediatePropagation(); }, true);
   const { prototype } = window.WebGL2RenderingContext || {};
   for (const name of prototype ? ['drawElements', 'drawArrays'] : []) {
     const draw = prototype[name];
