@@ -30,3 +30,4 @@ a:focus-visible, .look:focus-visible { outline: 2px solid #1c43ff; outline-offse
   .look { right: 20px; top: 16px; }
   .look svg { width: 19.5px; height: 24px; }
 }
+@media (max-height: 559px) { body { overflow: auto; } .stage { touch-action: pan-y; } }

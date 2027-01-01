@@ -26,3 +26,4 @@ a:focus-visible, .look:focus-visible { outline: 2px solid #1c43ff; outline-offse
   nav { left: 32px; right: auto; bottom: 30px; width: 24em; }
   .look { right: 20px; top: 16px; }
 }
+@media (max-height: 559px) { body { overflow: auto; } .stage { touch-action: pan-y; } }
