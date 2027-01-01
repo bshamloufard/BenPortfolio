@@ -5,7 +5,7 @@
 :root[data-look="dark"] { --paper: #121110; --ink: #ebe7de; --soft: #a19d94; --hair: #2b2926; color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; }
-html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; touch-action: pan-y pinch-zoom; }
 body {
   position: relative; background: var(--paper); color: var(--ink); overflow-x: hidden;
   font: 400 16px/25px "Geist", system-ui, sans-serif; letter-spacing: -.008em;

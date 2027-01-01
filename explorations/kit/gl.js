@@ -85,7 +85,7 @@ export function draw(gl, fbo, w, h) {
 export function paintText(ctx, el, origin, scale, colour, all = false) {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
-  ctx.fillStyle = colour;
+  if (typeof colour === 'string') ctx.fillStyle = colour; // or a function that looks at the element
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   while (walker.nextNode()) {
@@ -93,6 +93,7 @@ export function paintText(ctx, el, origin, scale, colour, all = false) {
     const cs = getComputedStyle(node.parentElement);
     if (cs.visibility === 'hidden' && !all) continue;
     const size = parseFloat(cs.fontSize);
+    if (typeof colour === 'function') ctx.fillStyle = colour(node.parentElement);
     ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * scale}px ${cs.fontFamily}`;
     const m = ctx.measureText('Hg');
     const asc = m.fontBoundingBoxAscent / scale, desc = m.fontBoundingBoxDescent / scale;
@@ -152,7 +153,7 @@ export function clock(frame) {
     manual,
     wake() { if (manual || awake) return; awake = true; last = 0; id = requestAnimationFrame(tick); },
     stop() { cancelAnimationFrame(id); id = 0; awake = false; last = 0; },
-    step(dt = 1 / 60, n = 1) { for (let i = 0; i < n; i++) { t += dt; frame(t, dt, i === n - 1); } },
+    step(dt = 1 / 60, n = 1, show = true) { for (let i = 0; i < n; i++) { t += dt; frame(t, dt, show && i === n - 1); } },
   };
   document.addEventListener('visibilitychange', () => (document.hidden ? api.stop() : api.wake()));
   return api;

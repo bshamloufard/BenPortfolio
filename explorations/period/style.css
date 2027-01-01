@@ -8,7 +8,7 @@
 :root[data-look="dark"] { --paper: #111214; --ink: #eceae5; --soft: #a6a9ae; --dot: #ffb21c; --hair: #3a3c40; color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; }
-html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; touch-action: pan-y pinch-zoom; }
 body {
   position: relative; background: var(--paper); color: var(--ink);
   font: 400 17px/27px "Serif Text", Georgia, serif; font-feature-settings: "kern", "liga";
@@ -20,7 +20,7 @@ main { position: relative; z-index: 1; max-width: 664px; margin: 0 auto; padding
 @media (max-width: 720px) { main { margin: 0 var(--pad); } }
 
 h1 { font: 400 40px/46px "Serif Display", Georgia, serif; letter-spacing: -.021em; margin-left: -1.5px; }
-nav { display: flex; gap: clamp(20px, 6.6vw, 26px); margin: 13px 0 30px; }
+nav { display: flex; justify-content: space-between; max-width: 316px; margin: 13px 0 30px; }
 nav a { color: var(--soft); transition: color .16s; padding: 8px 0; }
 p + p { margin-top: 14px; }
 header p a, .name u { text-decoration: none; box-shadow: 0 1px 0 var(--hair); transition: box-shadow .16s; }
@@ -68,7 +68,7 @@ footer { display: flex; justify-content: space-between; align-items: baseline; m
   body { font-size: 18px; line-height: 29px; }
   main { padding-top: 118px; }
   h1 { font-size: 47px; line-height: 54px; }
-  nav { gap: 28px; margin: 12px 0 36px; }
+  nav { justify-content: flex-start; max-width: none; gap: 28px; margin: 12px 0 36px; }
   section { margin-top: 46px; }
   h2 { position: absolute; right: calc(100% + 56px); top: 11px; margin: 0; }
   section { margin-top: 58px; }

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Still</title>
+<meta name="claude:search" content="Private design exploration for a résumé site: a page of plain type that is ink in still water, and can be stirred and un-stirred">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<!-- css -->
+</head>
+<body>
+<main>
+  <header>
+    <div class="top">
+      <h1>Ben Shamloufard</h1>
+      <nav aria-label="Links">
+        <a href="https://b3n.ai/resume.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 14.2V1.8h6.3l3.3 3.3v9.1zM6 8h4M6 11h4"/></svg>Résumé</a>
+        <a href="https://github.com/bshamloufard" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 4.7v6.6M11.8 5.300c0 3.500-7.600 2.100-7.600 6"/><path d="M4.200 1.200a1.800 1.800 0 1 0 .01 0zM11.800 1.600a1.800 1.800 0 1 0 .01 0zM4.200 11.200a1.800 1.800 0 1 0 .01 0z"/></svg>GitHub</a>
+        <a href="https://www.linkedin.com/in/benshamloufard/" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.400 6.600v7.200M7.600 13.800V6.600M7.600 10.200c0-4.600 5.400-4.800 5.400-.4v4M3.400 2.700v.6"/></svg>LinkedIn</a>
+        <a href="mailto:bshamloufard@berkeley.edu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.800 3.400h12.400v9.400H1.800zM2 3.800l6 5 6-5"/></svg>Email</a>
+      </nav>
+    </div>
+    <p class="big">I build the platforms and infrastructure behind AI agents.</p>
+    <div class="text">
+      <p>I’m studying EECS at UC Berkeley. Previously built agent infrastructure and scaled distributed systems at Valkai, after summers at Ramp and Amazon.</p>
+      <p>It started with making games. I’ve been building ever since.</p>
+    </div>
+  </header>
+
+  <section aria-labelledby="work">
+    <h2 id="work">Work</h2>
+    <div class="rows">
+      <article id="valkai">
+        <button aria-expanded="false"><b>Valkai</b><span>Member of Technical Staff, Internship</span><time>Aug – Nov 2026</time><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8 3.5v9"/></svg></button>
+        <div class="more"><div>
+          <ul>
+            <li>Cut time-to-first-token for sandboxed agents by 30%+ through skill caching and runtime optimizations on Daytona.</li>
+            <li>Engineered per-user agent memory for 100+ users with tool-driven writes and nightly Celery dreaming jobs.</li>
+            <li>Built a pipeline generating 1K+ synthetic queries for end-to-end vector search evaluations, replacing hand-curated sets.</li>
+            <li>Moved production secrets from 1Password to AWS Secrets Manager and Azure Key Vault, automatically synced via ESO.</li>
+          </ul>
+        </div></div>
+      </article>
+      <article id="ramp">
+        <button aria-expanded="false"><b>Ramp</b><span>Software Engineering Internship</span><time>May – Aug 2026</time><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8 3.5v9"/></svg></button>
+        <div class="more"><div>
+          <ul>
+            <li>Built 1M+ merchant centroids and 6M+ mini-centroids in turbopuffer, synced by Temporal cron jobs to classify receipts.</li>
+            <li>Built multi-GPU infrastructure on reserved AWS capacity to serve embedding models and run ML training jobs via Prefect.</li>
+            <li>Built daily Temporal ingestion of 5K+ document sections into turbopuffer, powering hybrid RRF search for Ramp agents.</li>
+            <li>Migrated support.ramp.com from Cloudflare Pages to Ramp’s internal backend, unifying hosting and deployments.</li>
+          </ul>
+        </div></div>
+      </article>
+      <article id="amazon">
+        <button aria-expanded="false"><b>Amazon</b><span>Software Engineering Internship</span><time>May – Aug 2025</time><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8 3.5v9"/></svg></button>
+        <div class="more"><div>
+          <ul>
+            <li>Built RAG and agent tracing APIs to track over 1 million queries, including latency, cost, and token usage.</li>
+            <li>Created PRISM to summarize model performance across 10,000+ datapoints using clustering and NLP.</li>
+            <li>Built a React evaluator for 500+ live LLM sessions, reducing evaluation and debug time by over 40%.</li>
+          </ul>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="research">
+    <h2 id="research">Research</h2>
+    <div class="rows">
+      <article id="bair">
+        <button aria-expanded="false"><b>Berkeley AI Research</b><span>Undergraduate Researcher</span><time>2025 – present</time><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8 3.5v9"/></svg></button>
+        <div class="more"><div>
+          <figure><!-- img --><figcaption>A 360° street-view frame.</figcaption></figure>
+          <ul>
+            <li>Generated 500+ high-resolution room images and 360° street-view frames.</li>
+            <li>Created two environments with procedurally randomized lighting and materials to diversify the dataset.</li>
+          </ul>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="projects">
+    <h2 id="projects">Projects</h2>
+    <div class="rows">
+      <article id="games">
+        <button aria-expanded="false"><b>Roblox</b><span>Creator</span><time>2015 – present</time><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8 3.5v9"/></svg></button>
+        <div class="more"><div>
+          <ul>
+            <li>Led Roblox game design teams whose games drew more than 2 million visits.</li>
+            <li>Created digital art and targeted ads reaching 250,000+ impressions.</li>
+          </ul>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <p><a href="mailto:bshamloufard@berkeley.edu">Always happy to talk about what you’re building.</a></p>
+    <button class="look" type="button" aria-label="Switch between day and night"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.600c2.700 3.300 4.400 5.700 4.400 8a4.400 4.400 0 0 1-8.800 0c0-2.300 1.700-4.700 4.400-8z"/></svg></button>
+  </footer>
+</main>
+<div class="water" aria-hidden="true"><canvas></canvas></div>
+<!-- js -->
+</body>
+</html>
