@@ -1,0 +1,106 @@
+// A murmuration. Nobody leads: each bird only feels the birds right around it.
+//
+//   drop   every bird writes its velocity, its flash phase and its fear into a coarse 3D grid
+//   blur   the grid is smoothed, so a cell knows its neighbourhood
+//   fly    every bird reads the grid back and decides where to turn
+//   birds  far birds are single squares, near ones are 7 x 5 pixel birds that beat their wings
+//
+// Positions live in RGBA32UI (every WebGL2 device can render to it), so nothing depends on float targets
+// except the grid, which needs blending.
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
+uniform ivec3 uGrid; uniform ivec2 uTiles; uniform vec3 uWorld; uniform float uLens;
+uint hu(uint x){x^=x>>16u;x*=0x7feb352du;x^=x>>15u;x*=0x846ca68bu;x^=x>>16u;return x;}
+float idf(ivec2 p,uint k){return float(hu(uint(p.x)+uint(p.y)*4096u+k*7919u)>>8u)/16777216.;}
+vec4 rd(usampler2D t, ivec2 p){return uintBitsToFloat(texelFetch(t,p,0));}
+ivec2 slot(ivec3 v){return v.xy+ivec2(v.z%uTiles.x,v.z/uTiles.x)*uGrid.xy;}
+vec4 at(sampler2D t, ivec3 v){return texelFetch(t,slot(clamp(v,ivec3(0),uGrid-1)),0);}
+vec4 field(sampler2D t, vec3 p){
+  vec3 g=p/uWorld*vec3(uGrid)-.5; ivec3 i=ivec3(floor(g)); vec3 f=g-vec3(i); ivec2 o=ivec2(1,0);
+  vec4 a=mix(mix(at(t,i),at(t,i+o.xyy),f.x),mix(at(t,i+o.yxy),at(t,i+o.xxy),f.x),f.y);
+  vec4 b=mix(mix(at(t,i+o.yyx),at(t,i+o.xyx),f.x),mix(at(t,i+o.yxx),at(t,i+o.xxx),f.x),f.y);
+  return mix(a,b,f.z);
+}
+float lens(float z){return 1./(1.+(z-uWorld.z*.5)*uLens);}
+vec2 seen(vec3 p){return (p.xy-uWorld.xy*.5)*lens(p.z)+uWorld.xy*.5;}
+`;
+
+export const FLY = HEAD + `
+uniform usampler2D uP,uV; uniform sampler2D uField,uMood,uPerch;
+uniform float uDt,uT,uSpeed,uRho,uTurn,uFold,uCalm,uNight; uniform int uPerches;
+uniform vec4 uHawk,uRule; uniform vec3 uHome,uRoom; uniform vec4 uBox[14]; uniform int uBoxes;
+layout(location=0) out uvec4 oP; layout(location=1) out uvec4 oV;   // xyz + phase, velocity + fear
+void main(){
+  ivec2 id=ivec2(gl_FragCoord.xy); vec4 P=rd(uP,id), V=rd(uV,id); vec3 p=P.xyz, v=V.xyz; float phase=P.w, fear=V.w;
+  float r1=idf(id,1u), r2=idf(id,2u);
+  if(fear<0.){                                                        // still sitting on the letters: wait for your turn
+    fear+=uDt; if(fear<0.){ oP=floatBitsToUint(P); oV=floatBitsToUint(vec4(0.,0.,0.,fear)); return; }
+    fear=.7; v=vec3((r1-.5)*1.2,-1.,(r2-.5)*2.4)*uSpeed*1.5;
+  }
+  vec3 e=uWorld/vec3(uGrid); vec4 f=field(uField,p), m=field(uMood,p); float rho=f.w;
+  vec3 g=vec3(field(uField,p+vec3(e.x,0,0)).w-field(uField,p-vec3(e.x,0,0)).w, field(uField,p+vec3(0,e.y,0)).w-field(uField,p-vec3(0,e.y,0)).w, field(uField,p+vec3(0,0,e.z)).w-field(uField,p-vec3(0,0,e.z)).w);
+  vec3 d=v/uSpeed*.6;
+  if(rho>.05) d+=normalize(f.xyz+1e-4)*uRule.x;                       // fly like the birds around you
+  d+=g/(rho+.6)*uRule.y*(rho<uRho?1.:-min(4.,(rho-uRho)/uRho));       // stay together, never too close
+  float s=uT*.17; vec3 k=(p-uWorld*.5)/min(uWorld.x,uWorld.y)*6.2831853*uFold;  // the air: a slow Beltrami flow that folds the flock
+  float A=1.+.5*sin(s*1.7),B=1.+.5*sin(s*1.1+2.),C=1.+.5*sin(s*1.4+4.);
+  d+=uRule.w*vec3(A*sin(k.z+s*2.)+C*cos(k.y-s),B*sin(k.x+s*1.3)+A*cos(k.z+s*2.),C*sin(k.y-s)+B*cos(k.x+s*1.3));
+  vec3 h=(uHome-p)/uRoom; float far=dot(h,h); d+=h*uRule.z*(.3+far*far*3.);
+  vec2 q=seen(p);                                                     // words are solid: fly around them
+  for(int i=0;i<uBoxes;i++){ vec2 c=clamp(q,uBox[i].xy,uBox[i].zw), o=q-c; float r=length(o); if(r<.5){o=vec2(0.,q.y-(uBox[i].y+uBox[i].w)*.5);r=.5;} d.xy+=normalize(o+1e-3)*5.*exp(-r*r/700.); }
+  vec2 c=q-uHawk.xy; float r=length(c)+1e-3, w=uHawk.w*exp(-r*r/(uHawk.z*uHawk.z));   // a fast finger is a hawk
+  fear=max(max(fear-uDt*1.1,0.),max(w,rho>.05?min(1.,m.z/rho*1.02)-.03:0.));          // and fear is contagious
+  d+=vec3(c/r,(p.z-uWorld.z*.5)/uWorld.z*2.)*w*7.;
+  float speed=uSpeed*(.85+.3*r1)*(1.+1.5*fear), turn=uTurn*(1.+2.5*fear);
+  v+=(normalize(d+1e-4)*speed-v)*(1.-exp(-turn*uDt));
+  if(id.y<uPerches){ vec4 T=texelFetch(uPerch,id,0);                  // some birds have somewhere to be
+    if(T.z>1.5||(T.z>.5&&uCalm>.15+.8*r2&&w<.05)){ vec3 to=vec3(T.xy,uWorld.z*.5)-p; float L=length(to); 
+      float rush=T.z>1.5?14.:3.2; vec3 want=to*rush; float cap=T.z>1.5?3200.:uSpeed*2.4; if(length(want)>cap) want*=cap/length(want);
+      v=mix(v,want,1.-exp(-uDt*(T.z>1.5?26.:7.))); if(L<.7){ v=vec3(0.); p=vec3(T.xy,uWorld.z*.5); fear=0.; } } }
+  // night: every firefly keeps its own time, and nudges its neighbours towards it
+  phase+=uDt*(2.1+1.1*r2); if(rho>.05){ vec2 z=m.xy/rho; phase+=uDt*5.*(z.y*cos(phase)-z.x*sin(phase)); }
+  if(w>.25) phase=0.; phase=mod(phase,6.2831853);
+  oP=floatBitsToUint(vec4(p+v*uDt,phase)); oV=floatBitsToUint(vec4(v,fear));
+}`;
+
+export const DROP_V = HEAD + `
+uniform usampler2D uP,uV; uniform int uRow; out vec4 a,b;
+void main(){ ivec2 id=ivec2(gl_VertexID%uRow,gl_VertexID/uRow); vec4 P=rd(uP,id),V=rd(uV,id); a=vec4(V.xyz,1.); b=vec4(cos(P.w),sin(P.w),max(V.w,0.),0.);
+  ivec3 c=clamp(ivec3(P.xyz/uWorld*vec3(uGrid)),ivec3(0),uGrid-1); gl_Position=vec4((vec2(slot(c))+.5)/vec2(uGrid.xy*uTiles)*2.-1.,0.,1.); if(V.w<0.) gl_Position=vec4(9.); gl_PointSize=1.; }`;
+export const DROP_F = `#version 300 es
+precision highp float; in vec4 a,b; layout(location=0) out vec4 oa; layout(location=1) out vec4 ob; void main(){oa=a;ob=b;}`;
+
+export const BLUR = HEAD + `
+uniform sampler2D uField,uMood; layout(location=0) out vec4 oa; layout(location=1) out vec4 ob;
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy); ivec3 v=ivec3(q%uGrid.xy,(q.x/uGrid.x)+(q.y/uGrid.y)*uTiles.x); oa=ob=vec4(0.);
+  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float k=float((2-abs(x))*(2-abs(y))*(2-abs(z)))/64.; ivec3 n=v+ivec3(x,y,z); oa+=at(uField,n)*k; ob+=at(uMood,n)*k; } }`;
+
+export const BIRD_V = HEAD + `
+uniform usampler2D uP,uV; uniform int uRow; uniform vec2 uRes; uniform float uDpr,uDot,uBird,uT,uNight; uniform vec3 uInk[4];
+flat out vec3 ink; flat out ivec2 px; flat out int pose; flat out float tilt;
+void main(){
+  ivec2 id=ivec2(gl_VertexID%uRow,gl_VertexID/uRow); vec4 P=rd(uP,id),V=rd(uV,id); vec3 p=P.xyz; float r1=idf(id,1u),r2=idf(id,2u);
+  float f=lens(p.z); vec2 s=seen(p); bool sits=dot(V.xyz,V.xyz)<1.;
+  float flash=smoothstep(.55,1.,cos(P.w)), glow=smoothstep(-.35,.6,cos(P.w-.75));
+  float u=uDot*pow(f,1.7)*(.8+.4*r1)*uDpr*mix(1.,.8+.9*flash,uNight);
+  int n=int(floor((f-1.08)*uBird*(.85+.3*r2)*uDpr+.5)); if(uNight>.5) n=0; if(sits) n=max(1,int(floor(uDpr*.95+.5)));
+  bool dot_=n<2&&!sits; int side=dot_?max(1,int(floor(u+.5))):n*7; px=ivec2(dot_?0:n,side);
+  float t=fract(uT*(4.+3.*r2)*(1.+max(V.w,0.))+r1*17.); bool glide=V.w<.1&&fract(uT*.21+r2*9.)<.3;
+  pose=sits?3+int(r1*2.):glide?1:t<.3?0:t<.5?1:t<.8?2:1; tilt=clamp(V.x/160.,-1.,1.)*.4;
+  vec2 q=floor(s*uDpr)+.5*float(side&1); if(sits) q=floor(s*uDpr)+vec2(.5*float(side&1),-1.5*float(n)+.5*float(side&1));
+  vec2 r=uRes*uDpr; gl_Position=vec4(q.x/r.x*2.-1.,1.-q.y/r.y*2.,clamp((p.z/uWorld.z)*1.6-.8,-.99,.99),1.); gl_PointSize=float(side);
+  if(f<=0.||f>3.2||V.w<0.) gl_Position=vec4(9.);
+  vec3 day=V.w>.22?uInk[3]:f>.93?uInk[0]:uInk[2];
+  vec3 night=flash>.3?uInk[0]:glow>.55?uInk[1]:uInk[2]; ink=uNight>.5?night:sits?uInk[0]:day;
+}`;
+export const BIRD_F = `#version 300 es
+precision highp float; flat in vec3 ink; flat in ivec2 px; flat in int pose; flat in float tilt; out vec4 o;
+void main(){
+  if(px.x>0){ ivec2 c=ivec2(gl_PointCoord*float(px.y))/px.x-3; int a=abs(c.x), y=c.y-int(round(tilt*float(c.x))); bool on;
+    if(pose==0) on=(y==-2&&a==3)||(y==-1&&a==2)||(y==0&&a<=1);
+    else if(pose==1) on=(y==0&&a<=3)||(y==1&&a==0);
+    else if(pose==2) on=(y==0&&a<=1)||(y==1&&a==2)||(y==2&&a==3)||(y==-1&&a==0);
+    else { ivec2 k=pose==3?c:ivec2(-c.x,c.y); on=(k.y==-2&&k.x>=0&&k.x<=1)||(k.y==-1&&k.x>=-1&&k.x<=2)||(k.y==0&&k.x>=-2&&k.x<=1)||(k.y==1&&k.x>=-3&&k.x<=0)||(k.y==2&&(k.x==-1||k.x==0)); }
+    if(!on) discard; }
+  o=vec4(ink,1.);
+}`;
