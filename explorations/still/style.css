@@ -38,7 +38,7 @@ article span { grid-column: 1 / -1; color: var(--soft); }
 article button .plus { grid-column: 3; grid-row: 1; width: 16px; height: 16px; margin-right: -3px; justify-self: end; color: var(--soft); }
 .plus path:last-child { transform-origin: 8px 8px; transition: transform .3s cubic-bezier(.3, .7, .2, 1), opacity 0s .3s; }
 [aria-expanded="true"] .plus path:last-child { transform: scaleY(0); opacity: 0; }
-time { grid-column: 2; grid-row: 1; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+time { grid-column: 2; grid-row: 1; color: var(--soft); white-space: nowrap; }
 .more { height: 0; overflow: hidden; visibility: hidden; }
 .more > div { display: flow-root; }
 ul { list-style: none; padding: 10px 0 30px; }

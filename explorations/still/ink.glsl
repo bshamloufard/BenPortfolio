@@ -30,9 +30,10 @@ void main(){
   if (uBlock.w > 0. && p.y > uBlock.y && p.y < uBlock.y + uBlock.w && !under) { // the details of a job, unwinding out of the line they were stirred into
     vec2 s = p, w = vec2(uTwist.x, uTwist.x * .55); float v = (q.y - uBlock.y) / uBlock.w, dk = (w.x * cos(v * 6.2832) * 6.2832 + w.y * cos(v * 3.1416) * 3.1416) * uBlock.z / uBlock.w, sq = uTwist.y / uBlock.w, k = w.x * sin(v * 6.2832) + w.y * sin(v * 3.1416);
     float far = max(abs(k) * uBlock.z, v * (uTwist.y - uBlock.w)); bool shot = v * uTwist.y > uShot.x && v * uTwist.y < uShot.y; px = shot || abs(dk) + sq - 1. > .2 + .5 * t2; if (far < (shot ? 1. + 7. * t2 : .3)) { o = vec4(0.); return; } if (px) s = q;
-    v = (s.y - uBlock.y) / uBlock.w; k = w.x * sin(v * 6.2832) + w.y * sin(v * 3.1416); float x = (s.x - uBlock.x) / uBlock.z + k, f = px ? cell : 1. / uQ, j = min(abs(k) * .06, .014); vec2 dx = vec2(f / uBlock.z, 0.), dy = vec2(dk / uBlock.z, 1. / uBlock.w) * f;
-    if (s.x < uBlock.x || s.x > uBlock.x + uBlock.z) { o = vec4(0.); return; }
+    v = (s.y - uBlock.y) / uBlock.w; k = w.x * sin(v * 6.2832) + w.y * sin(v * 3.1416); float x = (s.x - uBlock.x) / uBlock.z + k, lost = x < 0. || x > 1. ? 1. : 0., aside = max(uBlock.x - s.x, s.x - uBlock.x - uBlock.z), f = px ? cell : 1. / uQ, j = min(abs(k) * .06, .014); vec2 dx = vec2(f / uBlock.z, 0.), dy = vec2(dk / uBlock.z, 1. / uBlock.w) * f;
+    if (aside > 0. && (v * uTwist.y < uShot.y + 2. || lost > .5 || t2 < aside / 120.)) { o = vec4(0.); return; } // a line may run out past the edge of its column, a picture may not
     if (px) ab = vec2(textureGrad(uRow, vec2(x - j, v), dx, dy).r, textureGrad(uRow, vec2(x + j, v), dx, dy).r); else { one = textureGrad(uRow, vec2(x, v), dx, dy).rg; ab = one.rr; soft = one.g / max(one.r, .01); }
+    if (!shot && lost > .5 && t3 > smoothstep(.05, .3, abs(k))) ab = vec2(0.); // wound right round the column a line comes back in at the other side; nearly unwound it no longer does
   } else {
     vec4 d = from(q); vec2 jx = (from(q + vec2(2., 0.)).xy - d.xy) / 2., jy = (from(q + vec2(0., 2.)).xy - d.xy) / 2.; float pull = length(jx) + length(jy), far = length(d.xy); vec2 at = q + d.xy + vec2(0., uTop); bool shot = at.x > uPhoto.x && at.x < uPhoto.z && at.y > uPhoto.y && at.y < uPhoto.w;
     wake = d.z; px = shot || pull > .14 + .42 * t2; vec2 gx = vec2(1., 0.) + jx, gy = vec2(0., 1.) + jy; if (shot && far < 1. + 4. * t2) { o = vec4(0.); return; } if (!under && uFull < .5 && far < .25 && t3 >= wake * .34) { o = vec4(0.); return; }

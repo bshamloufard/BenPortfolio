@@ -115,7 +115,7 @@ function paint(t) {
   const W = canvas.width, H = canvas.height, u = pen.u; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   const view = [0, scrollY - area.y - 60, area.w, scrollY - area.y + innerHeight + 60]; let b = box && [...box]; const add = (c) => { b = b ? [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])] : c; };
   if (drop.r > .5) { const m = Math.max(90, drop.r * 3.2); add([drop.x - m, drop.y - m, drop.x + m, drop.y + m]); } let bl = [0, 0, 0, 0];
-  if (moving) { const o = moving.more.getBoundingClientRect(); bl = [o.left, o.top + scrollY - area.y, o.width, Math.max(moving.h, .01)]; add([o.left, bl[1], o.right, bl[1] + bl[3]]); }
+  if (moving) { const o = moving.more.getBoundingClientRect(); bl = [o.left, o.top + scrollY - area.y, o.width, Math.max(moving.h, .01)]; add([Math.max(0, o.left - 120), bl[1], Math.min(area.w, o.right + 120), bl[1] + bl[3]]); }
   if (turn || full) b = view; const top = scrollY - area.y, parts = []; if (b) parts.push([Math.max(b[0], view[0]), Math.max(b[1], view[1]), Math.min(b[2], view[2]), Math.min(b[3], view[3])]);
   if (walls && !(turn || full)) { const h = 190; for (const [y0, y1] of [[top - 60, top + h], [top + innerHeight - h, top + innerHeight + 60]]) { if (!b) parts.push([0, y0, area.w, y1]); else { if (y0 < parts[0][1]) parts.push([0, y0, area.w, Math.min(y1, parts[0][1])]); if (y1 > parts[0][3]) parts.push([0, Math.max(y0, parts[0][3]), area.w, y1]); } } }
   if (!parts.length) return; gl.useProgram(pen.p); gl.uniform3f(u.uWalls, top, top + innerHeight, walls);
