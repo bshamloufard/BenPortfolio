@@ -6,7 +6,7 @@ precision highp float; precision highp int; precision highp sampler2D;
 // How far a window is open, or how bright its lamp is, is the only grey there is, so the rooms are the dots of a picture.
 // One texel of this canvas is one pixel of the drawing. Nothing is ever blended.
 uniform sampler2D uRooms;                                   // level, pose and place, television
-uniform int uCam, uN; uniform ivec2 uCell; uniform float uH, uNight, uT, uHush; uniform vec3 uPal[10], uSun; uniform vec4 uBox[6];
+uniform int uCam, uN; uniform ivec2 uCell; uniform float uH, uNight, uT, uHush, uClear, uPuff; uniform vec3 uPal[10], uSun; uniform vec4 uBox[6];
 out vec4 o;
 // people, 7 x 9 pixels, one row per 7 bits
 const int WHO[45] = int[45](
@@ -33,9 +33,9 @@ void main() {
   int c = 0;
   if (uNight < .5) {
     // the mirror: a sky that stands still while the building goes by, and no two panes hang quite straight
-    vec2 tilt = (vec2(h2, h3) - .5) * vec2(13., 9.), e = pane ? f + tilt + (vec2(w) - 5.) * (vec2(h3, h1) - .5) * .5 : f, u = (e + vec2(uT * 5., 0.)) / vec2(168., 118.);
+    vec2 tilt = (vec2(h2, h3) - .5) * vec2(13., 9.), e = pane ? f + tilt + (vec2(w) - 5.) * (vec2(h3, h1) - .5) * .5 : f, u = e / (vec2(168., 118.) * uPuff) + vec2(uT * .03, 0.);
     float n = heap(u), lit = clamp((n - heap(u + vec2(.10, -.16))) * 3.4 + .62, 0., 1.), edge = 6. + uHush * max(smoothstep(.34, .6, n), vn(f / vec2(44., 26.) + 11.) * .9), near = 1. - smoothstep(edge, edge + 9., d);
-    float cloud = max(smoothstep(.475, .60, n), near); lit = max(lit, near);
+    float cloud = max(smoothstep(.475, .60, n - uClear), near); lit = max(lit, near);
     bool quiet = near > .5;
     c = cloud > k ? (lit > b8(s + 4) ? 0 : 1) : (f.y / uH * .9 + .28 > b8(s + ivec2(2, 5)) ? 2 : 3);
     if (length(e - uSun.xy) < uSun.z && cloud < .9) c = 6;                                // the sun, in as many pieces as there are panes
@@ -49,7 +49,7 @@ void main() {
       if (open < P.y && w.y == open - 1) c = 0;                                             // the top of the pane, on its way down
     }
   } else if (pane) {
-    vec2 e = f + (vec2(h2, h3) - .5) * vec2(13., 9.); float n = heap((e + vec2(uT * 5., 0.)) / vec2(168., 118.)), far = smoothstep(0., uHush, d - 6. + (n - .5) * uHush * .6), L = r.r, m = length(e - uSun.xy); bool tv = r.b > .5;
+    vec2 e = f + (vec2(h2, h3) - .5) * vec2(13., 9.); float n = heap(e / (vec2(168., 118.) * uPuff) + vec2(uT * .03, 0.)), far = smoothstep(0., uHush, d - 6. + (n - .5) * uHush * .6), L = r.r, m = length(e - uSun.xy); bool tv = r.b > .5;
     c = far > k ? (smoothstep(.42, .72, n) * .8 > b8(s + 3) ? 2 : 1) : 0;
     if (m < uSun.z * .8 && far > .2) c = smoothstep(.45, .62, vn(e / 9. + 3.)) * .75 > b8(s + 5) ? 2 : 8;                  // the moon hangs where the sun did
     if (L > .04) {
