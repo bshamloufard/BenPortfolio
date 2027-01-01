@@ -1,37 +1,41 @@
 #version 300 es
 precision highp float;
-uniform vec2 uRes;
-uniform float uDpr, uPitch, uPlate, uMaskScale, uFall, uNight;
+// Two lamps hang over the page, and one word hangs in between.
+// The page is a field of pinholes, and every dot is the lamp as it looks from exactly that spot: smaller when
+// it is far away or seen at an angle, and cut by whatever letter stands in the way. Nobody draws the shadow or
+// its soft edge, and nobody picks a dot size. At night the letters are holes, and the same lamps shine through.
+uniform vec2 uRes, uGain, uTurn;              // dot gain and screen angle of each lamp
+uniform float uDpr, uPitch, uPlate, uMaskScale, uFall, uNight, uSoft, uLeak;
 uniform sampler2D uMask;
-uniform vec4 uLamp[2];   // x, y, height, radius in css px
-uniform vec2 uGain;
+uniform vec4 uLamp[2], uBox[8]; uniform int uBoxes;
 uniform vec3 uPal[4];
 out vec4 o;
 
-// The lamp, as it looks from the centre of one cell, drawn inside that cell.
-float seen(vec4 L, float gain, vec2 p, vec2 c) {
-  vec2 d = c - L.xy;
-  float cos2 = L.z * L.z / (dot(d, d) + L.z * L.z);
-  float r = uPitch * gain * pow(cos2, uFall);
-  vec2 u = (p - c) / r;
-  float aa = 1. / (uDpr * r);
-  float disc = clamp((1. - length(u)) / aa + .5, 0., 1.);
-  if (disc <= 0.) return 0.;
-  float s = uPlate / L.z;                       // where the ray crosses the letters
-  vec2 x = mix(c, L.xy + u * L.w, s);
+float hole(vec2 c, vec2 u, vec4 L, float r) {
+  float s = uPlate / L.z; vec2 x = mix(c, L.xy + u * L.w, s);                     // where that ray crosses the plate
   float lod = log2(max(L.w * s / r * uMaskScale / uDpr, 1e-3));
-  float m = textureLod(uMask, x / uRes, max(lod, 0.)).r;
-  return disc * mix(1. - m, m, uNight);
+  return textureLod(uMask, x / uRes, max(lod, 0.)).r;
 }
-
+float seen(vec4 L, float gain, float turn, vec2 p) {
+  float cs = cos(turn), sn = sin(turn); mat2 R = mat2(cs, -sn, sn, cs);
+  vec2 b = floor(R * p / uPitch - .5); float l = 0.;
+  for (int j = 0; j < 4; j++) {
+    vec2 c = ((b + vec2(j & 1, j >> 1) + .5) * uPitch) * R, d = c - L.xy;
+    float cos2 = L.z * L.z / (dot(d, d) + L.z * L.z), r = uPitch * gain * pow(cos2, uFall);
+    float q = 1e4; for (int i = 0; i < uBoxes; i++) { vec2 e = max(max(uBox[i].xy - c, c - uBox[i].zw), 0.); q = min(q, length(e)); }
+    float clear = 1. - smoothstep(0., uSoft, q);                             // nothing may touch the small print
+    r = mix(r, uNight > .5 ? 0. : uPitch * .9, clear); if (r < .05) continue;
+    vec2 u = (p - c) / r; float aa = 1. / (uDpr * r), disc = clamp((1. - length(u)) / aa + .5, 0., 1.);
+    if (disc <= 0.) continue;
+    float m = hole(c, u, L, r) * (1. - clear);
+    // at night a little light comes through the plate itself
+    float leak = uNight * clamp((uLeak - length(u)) / aa + .5, 0., 1.);
+    l = max(l, disc * max(mix(1. - m, m, uNight), leak));
+  }
+  return l;
+}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
-  vec2 b = floor(p / uPitch - .5);
-  vec2 l = vec2(0.);
-  for (int j = 0; j < 4; j++) {
-    vec2 c = (b + vec2(j & 1, j >> 1) + .5) * uPitch;
-    l = max(l, vec2(seen(uLamp[0], uGain.x, p, c), seen(uLamp[1], uGain.y, p, c)));
-  }
-  vec3 col = mix(mix(uPal[0], uPal[1], l.x), mix(uPal[2], uPal[3], l.x), l.y);
-  o = vec4(col, 1.);
+  float a = seen(uLamp[0], uGain.x, uTurn.x, p), b = seen(uLamp[1], uGain.y, uTurn.y, p);
+  o = vec4(mix(mix(uPal[0], uPal[1], a), mix(uPal[2], uPal[3], a), b), 1.);
 }

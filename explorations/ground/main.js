@@ -14,6 +14,7 @@ if (q.has('look')) theme.set(q.get('look'));
 stage.querySelector('.look').addEventListener('click', () => theme.toggle());
 
 const gl = getGL(canvas);
+if (!gl) { root.dataset.ready = '1'; throw new Error('no WebGL2: the page stays as it is, words on paper'); }
 const pSeed = program(gl, S.SEED, undefined, 'seed'), pStep = program(gl, S.STEP, undefined, 'step'), pShow = program(gl, S.SHOW, undefined, 'show'), pPage = program(gl, S.PAGE, undefined, 'page');
 
 // light: paper, sand, rust, ink, river, water line, fresh rock.  dark: rock, red, orange, white hot, moon, -, -

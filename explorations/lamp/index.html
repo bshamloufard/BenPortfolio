@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Lamp</title>
+<meta name="claude:search" content="Opening screen study for a personal résumé site. Two lamps hang over the page and throw the name as an enormous overprinted halftone shadow. Every dot is the lamp as seen from that spot. Drag to swing a lamp. In dark mode the letters are holes and the lamps shine through.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- css -->
 </head>
@@ -12,12 +13,20 @@
   <p class="line">I build the platforms and infrastructure behind AI&nbsp;agents.</p>
   <h1><span>Ben</span> <span>Shamloufard</span></h1>
   <nav>
-    <a href="#work">Work</a>
-    <a href="https://b3n.ai/resume.pdf">Résumé</a>
-    <a href="https://github.com/bshamloufard">GitHub</a>
-    <a href="https://www.linkedin.com/in/benshamloufard/">LinkedIn</a>
-    <a href="mailto:bshamloufard@berkeley.edu">Email</a>
+    <ul class="work" id="work" aria-label="Work">
+      <li><a href="#valkai">Valkai <i>2026</i></a></li>
+      <li><a href="#ramp">Ramp <i>2026</i></a></li>
+      <li><a href="#amazon">Amazon <i>2025</i></a></li>
+      <li><a href="#bair">Berkeley AI Research <i>2025</i></a></li>
+    </ul>
+    <ul aria-label="Links">
+      <li><a href="https://b3n.ai/resume.pdf">Résumé</a></li>
+      <li><a href="https://github.com/bshamloufard">GitHub</a></li>
+      <li><a href="https://www.linkedin.com/in/benshamloufard/">LinkedIn</a></li>
+      <li><a href="mailto:bshamloufard@berkeley.edu">Email</a></li>
+    </ul>
   </nav>
+  <button class="look" type="button" aria-label="Switch between day and night"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="10" r="6"/><circle cx="13" cy="10" r="6"/></svg></button>
 </main>
 <!-- js -->
 </body>

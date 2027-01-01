@@ -15,6 +15,7 @@ if (q.has('look')) theme.set(q.get('look'));
 stage.querySelector('.look').addEventListener('click', () => theme.toggle());
 
 const gl = getGL(canvas, { depth: true });
+if (!gl) { root.dataset.ready = '1'; throw new Error('no WebGL2: the page stays as it is, words on paper'); }
 gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
 const pFly = program(gl, S.FLY, undefined, 'fly'), pDrop = program(gl, S.DROP_F, S.DROP_V, 'drop'), pBlur = program(gl, S.BLUR, undefined, 'blur'), pBird = program(gl, S.BIRD_F, S.BIRD_V, 'bird');
 
@@ -50,9 +51,9 @@ const dice = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79
 
 function fit() {
   const r = stage.getBoundingClientRect();
-  W = r.width; H = r.height; wide = W >= 700; D = Math.min(W, H) * (wide ? .8 : 1.1); dpr = Math.min(devicePixelRatio, 3);
+  W = r.width; H = r.height; wide = W >= 700; D = Math.min(W, H) * num('deep', wide ? .8 : 1.1); dpr = Math.min(devicePixelRatio, 3);
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  row = num('row', wide ? 256 : 192); N = row * row;
+  row = num('row', wide ? 320 : 192); N = row * row;
   const c = num('grid', wide ? 22 : 15);
   grid = [Math.ceil(W / c), Math.ceil(H / c), 16];
   [now, next, near, soft].forEach((t) => t?.free());
@@ -141,16 +142,16 @@ function sim(t, dt) {
   gl.uniform4f(u.uHawk, mood.hx, mood.hy, num('reach', wide ? 130 : 84), mood.hawk);
   gl.uniform4f(u.uRule, num('align', 1.6), num('press', 1.4), num('home', 1) * mix(1, 2.6), num('air', .9) * mix(1, .45));
   gl.uniform1f(u.uSpeed, num('speed', wide ? 190 : 130)); gl.uniform1f(u.uRho, num('rho', wide ? 7 : 5)); gl.uniform1f(u.uTurn, num('turn', 2.2)); gl.uniform1f(u.uFold, num('fold', wide ? 1.1 : 1.3));
-  const cx = W * num('cx', wide ? .56 : .52), cy = H * num('cy', wide ? .4 : .38);
+  const cx = W * num('cx', wide ? .58 : .52), cy = H * num('cy', wide ? .36 : .38);
   gl.uniform3f(u.uHome, mix(cx + W * .1 * Math.sin(t * .5), hand.x), mix(cy + H * .05 * Math.sin(t * .37 + 1), hand.y), D * .5);
-  gl.uniform3f(u.uRoom, mix(W * num('rx', wide ? .36 : .5), size * .2), mix(H * num('ry', wide ? .36 : .27), size * .2), D * mix(.45, .22));
+  gl.uniform3f(u.uRoom, mix(W * num('rx', wide ? .46 : .5), size * .2), mix(H * num('ry', wide ? .25 : .27), size * .2), D * mix(.45, .22));
   gl.uniform4fv(u.uBox, boxes.slice(0, 14).flat()); gl.uniform1i(u.uBoxes, Math.min(14, boxes.length));
   draw(gl, next.fbo, row, row); [now, next] = [next, now];
 }
 function show() {
   const look = INK[theme.now]; common(pBird); const u = pBird.u;
   bind(gl, 0, now.tex[0], u.uP); bind(gl, 1, now.tex[1], u.uV); gl.uniform1i(u.uRow, row);
-  gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uDot, num('dot', wide ? 1.3 : 1.15)); gl.uniform1f(u.uBird, num('bird', wide ? 2.6 : 2.2)); gl.uniform1f(u.uT, time.t); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
+  gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uDot, num('dot', wide ? 1.25 : 1.15)); gl.uniform1f(u.uBird, num('bird', wide ? 3.4 : 3.2)); gl.uniform1f(u.uT, time.t); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
   gl.uniform3fv(u.uInk, look.ink.flatMap(hex));
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...hex(look.paper), 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.DEPTH_TEST);
