@@ -65,7 +65,7 @@ void main(){
 
 export const DROP_V = HEAD + `
 uniform usampler2D uP,uV; uniform int uRow; out vec4 a,b;
-void main(){ ivec2 id=ivec2(gl_VertexID%uRow,gl_VertexID/uRow); vec4 P=rd(uP,id),V=rd(uV,id); a=vec4(V.xyz,1.); b=vec4(cos(P.w),sin(P.w),max(V.w,0.),0.);
+void main(){ ivec2 id=ivec2(gl_VertexID%uRow,gl_VertexID/uRow); vec4 P=rd(uP,id),V=rd(uV,id); a=vec4(V.xyz/64.,1.); b=vec4(cos(P.w),sin(P.w),max(V.w,0.),0.);
   ivec3 c=clamp(ivec3(P.xyz/uWorld*vec3(uGrid)),ivec3(0),uGrid-1); gl_Position=vec4((vec2(slot(c))+.5)/vec2(uGrid.xy*uTiles)*2.-1.,0.,1.); if(V.w<0.) gl_Position=vec4(9.); gl_PointSize=1.; }`;
 export const DROP_F = `#version 300 es
 precision highp float; in vec4 a,b; layout(location=0) out vec4 oa; layout(location=1) out vec4 ob; void main(){oa=a;ob=b;}`;

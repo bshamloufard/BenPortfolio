@@ -1,7 +1,7 @@
 // A very small WebGL2 toolbox shared by the three explorations.
 // Nothing here draws anything: it compiles, allocates, measures type and keeps time.
 
-export function getGL(canvas) {
+export function getGL(canvas, more = {}) {
   return canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
@@ -9,6 +9,7 @@ export function getGL(canvas) {
     stencil: false,
     powerPreference: 'high-performance',
     preserveDrawingBuffer: false,
+    ...more,
   });
 }
 
