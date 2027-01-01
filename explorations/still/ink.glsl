@@ -18,6 +18,8 @@ vec4 from(vec2 p){ // where the ink at p came from, less p. A drop of clear wate
 void main(){
   vec2 c = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), off = vec2(0., floor(uTop * uQ + .5)); ivec2 g = ivec2(floor((c + off) / uCell)); vec2 p = c / uQ, q = ((vec2(g) + .5) * uCell - off) / uQ;
   float t = bn(g), t2 = bn(g + ivec2(37, 71)), t3 = bn(g + ivec2(89, 17)), cell = uCell / uQ; int L = int(uNight);
+  bool at = uDrop.z == 0. && uWalls.z == 0. && uFull < .5 && !(uBlock.w > 0. && p.y > uBlock.y && p.y < uBlock.y + uBlock.w); // most of the water is still, and has nothing to say
+  if (at) { vec4 m = texture(uMap, q / uSize); if (dot(m.xy, m.xy) < .05 && m.z < .004) { o = vec4(0.); return; } }
   vec2 r = q - uDrop.xy; float l = length(r), R = uDrop.z, rim = (t2 - .5) * min(14., R * .22); bool turn = uDrop.w > .5, under = R > 0. && l < R + (turn ? rim : rim * .4);
   if (under && !turn) { o = R < 2.5 ? vec4(0.) : vec4(uPaper[L], 1.); return; }
   vec2 ab = vec2(0.), one; float soft = 0., wake = 0.; bool px;

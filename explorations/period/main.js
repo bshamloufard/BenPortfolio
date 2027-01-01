@@ -22,12 +22,12 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const X = new Float32Array(N), Y = new Float32Array(N); //  where each grain is, in page coordinates
 const SX = new Float32Array(N), SY = new Float32Array(N); // its seat in the picture
 const OX = new Float32Array(N), OY = new Float32Array(N); // its place in the dot, a unit disc
-const LAG = new Float32Array(N), U = new Float32Array(N), K = new Float32Array(N), TONE = new Uint8Array(N), JUMP = new Uint8Array(N);
+const LAG = new Float32Array(N), U = new Float32Array(N), SIDE = new Float32Array(N), K = new Float32Array(N), TONE = new Uint8Array(N), JUMP = new Uint8Array(N);
 for (let i = 0; i < N; i++) {
   const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
   OX[i] = Math.cos(a) * r; OY[i] = Math.sin(a) * r;
   LAG[i] = rnd() < .955 ? rnd() * .045 : .05 + .95 * rnd() ** 1.15; // nearly all of it keeps up, a pinch trails behind
-  U[i] = (i + .5) / N;
+  U[i] = (i + .5) / N; SIDE[i] = ((i * .6180339887) % 1) * 2 - 1; // along a line and across it, without a gap or a lump anywhere
   K[i] = 26 + 34 * rnd();
 }
 
@@ -107,7 +107,7 @@ function toggle(art, want = open !== art) {
 
 // ---- writing with it -----------------------------------------------------------------------------------
 let pen = null;
-const PWX = (small ? 4.2 : 4.6);
+const PWX = small ? 4.6 : 5.4;
 function penMove(x, y) {
   const p = pen.pts, n = p.length, d = Math.hypot(x - p[n - 4], y - p[n - 3]);
   pen.x = x; pen.y = y;
@@ -117,8 +117,10 @@ function along(pts, s, out) { // the point at length s, found by bisection
   let lo = 0, hi = pts.length / 4 - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m * 4 + 2] < s) lo = m; else hi = m; }
   const l0 = pts[lo * 4 + 2], l1 = pts[hi * 4 + 2], f = l1 > l0 ? clamp((s - l0) / (l1 - l0)) : 0;
-  const ax = pts[lo * 4], ay = pts[lo * 4 + 1], bx = pts[hi * 4], by = pts[hi * 4 + 1]; out.w = pts[lo * 4 + 3] + (pts[hi * 4 + 3] - pts[lo * 4 + 3]) * f;
-  out.x = ax + (bx - ax) * f; out.y = ay + (by - ay) * f; out.nx = -(by - ay) / (l1 - l0 || 1); out.ny = (bx - ax) / (l1 - l0 || 1);
+  const a = lo * 4, b = hi * 4, z = a ? a - 4 : a, c = b + 4 < pts.length ? b + 4 : b, g = f * f, h = g * f; out.w = pts[a + 3] + (pts[b + 3] - pts[a + 3]) * f;
+  const w0 = (-h + 2 * g - f) / 2, w1 = (3 * h - 5 * g + 2) / 2, w2 = (-3 * h + 4 * g + f) / 2, w3 = (h - g) / 2, d0 = (-3 * g + 4 * f - 1) / 2, d1 = (9 * g - 10 * f) / 2, d2 = (-9 * g + 8 * f + 1) / 2, d3 = (3 * g - 2 * f) / 2; // through every point, and round between them
+  out.x = pts[z] * w0 + pts[a] * w1 + pts[b] * w2 + pts[c] * w3; out.y = pts[z + 1] * w0 + pts[a + 1] * w1 + pts[b + 1] * w2 + pts[c + 1] * w3;
+  const tx = pts[z] * d0 + pts[a] * d1 + pts[b] * d2 + pts[c] * d3, ty = pts[z + 1] * d0 + pts[a + 1] * d1 + pts[b + 1] * d2 + pts[c + 1] * d3, tl = Math.hypot(tx, ty) || 1; out.nx = -ty / tl; out.ny = tx / tl;
   return out;
 }
 
@@ -172,8 +174,8 @@ function update(t, dt) {
     if (!out) {
       if (pen && L > D) {
         along(pen.pts, U[i] * L, pt);
-        const e = Math.min(1, (L * Math.min(U[i], 1 - U[i])) / jw + .55), o = OX[i] * pt.w * .5 * e;
-        x = pt.x + pt.nx * o + OY[i] * .8; y = pt.y + pt.ny * o + OX[i] * .8;
+        const end = Math.min(1, (L * Math.min(U[i], 1 - U[i])) / jw), e = Math.sqrt(1 - (1 - end) ** 2), o = SIDE[i] * Math.max(0, pt.w * .5 - PX / dpr / 2) * e;
+        x = pt.x + pt.nx * o + OY[i] * .25; y = pt.y + pt.ny * o + OX[i] * .25;
       } else {
         const l = LAG[i] * B, b = l | 0, f = l - b, n = b < B ? b + 1 : B, s = R * (1 - (1 - thin) * (.35 + .65 * LAG[i])) + LAG[i] * BS[b];
         x = BX[b] + (BX[n] - BX[b]) * f + OX[i] * s; y = BY[b] + (BY[n] - BY[b]) * f + OY[i] * s;

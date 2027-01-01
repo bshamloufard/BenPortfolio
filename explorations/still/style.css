@@ -17,11 +17,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: roun
 
 main { display: flow-root; padding: 54px var(--pad) 48px; }
 h1 { font: inherit; font-weight: 500; font-size: 17px; }
-nav { display: flex; justify-content: space-between; margin: 8px -4px 0 0; }
+nav { display: flex; justify-content: space-between; margin: 8px 0 0; }
 nav a, footer a, article button { position: relative; }
 nav a::after, footer a::after, article button::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: var(--x, 0) 50%; transition: transform .42s cubic-bezier(.2, .8, .2, 1); }
 nav a::after { bottom: 5px; } footer a::after { bottom: 1px; } article button::before { top: 0; z-index: 1; }
-nav a { display: flex; align-items: center; gap: 6px; padding: 7px 0; font-size: 15px; }
+nav a { display: flex; align-items: center; gap: 5px; padding: 7px 0; font-size: 15px; letter-spacing: -.012em; }
 nav svg { width: 16px; height: 16px; flex: none; }
 .big { font-size: clamp(31px, 9.45vw, 44px); line-height: 1.1; letter-spacing: -.036em; margin: 44px 0 30px -.04em; cursor: default; text-wrap: balance; }
 html:not([data-ready]) .big { visibility: hidden; animation: late 0s .9s forwards; }
@@ -62,7 +62,7 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
   .top { display: flex; justify-content: space-between; align-items: baseline; }
   h1 { font-size: 18px; }
   nav { gap: 30px; margin: 0; }
-  nav a { font-size: 16px; }
+  nav a { font-size: 16px; gap: 6px; }
   .big { font-size: clamp(48px, 3.9vw, 72px); line-height: 1.08; margin: 76px 0 44px -.04em; text-wrap: wrap; max-width: 19.5em; }
   .text, .rows { margin-left: 216px; }
   .text p { max-width: 620px; }

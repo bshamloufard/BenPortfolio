@@ -5,7 +5,7 @@
   --paper: #fcfcfb; --ink: #1a1c20; --soft: #6e7279; --dot: #1c43ff; --hair: #d3d5d8; --pad: 24px; --d: 6.5px;
   color-scheme: light;
 }
-:root[data-look="dark"] { --paper: #111214; --ink: #eceae5; --soft: #a6a9ae; --dot: #ffb21c; --hair: #3a3c40; color-scheme: dark; }
+:root[data-look="dark"] { --paper: #111214; --ink: #eceae5; --soft: #92959b; --dot: #ffb21c; --hair: #3a3c40; color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; }
 html { background: var(--paper); -webkit-text-size-adjust: 100%; touch-action: pan-y pinch-zoom; }
@@ -16,26 +16,29 @@ body {
 }
 a, button { color: inherit; font: inherit; text-decoration: none; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
 
-main { position: relative; z-index: 1; max-width: 664px; margin: 0 auto; padding: 74px 0 60px; }
+main { position: relative; z-index: 1; max-width: 690px; margin: 0 auto; padding: 74px 0 60px; }
 @media (max-width: 720px) { main { margin: 0 var(--pad); } }
 
 h1 { font: 400 40px/46px "Serif Display", Georgia, serif; letter-spacing: -.021em; margin-left: -1.5px; }
 nav { display: flex; justify-content: space-between; max-width: 316px; margin: 13px 0 30px; }
-nav a { color: var(--soft); transition: color .16s; padding: 8px 0; }
+nav a { line-height: 22px; margin: 10px 0 11px; }
+nav a::before { content: ""; position: absolute; inset: -11px -9px; }
 p + p { margin-top: 14px; }
-header p a, .name u { text-decoration: none; box-shadow: 0 1px 0 var(--hair); transition: box-shadow .16s; }
+header p a, nav a, .name u { text-decoration: none; box-shadow: 0 1px 0 var(--hair); transition: box-shadow .16s; }
 
 /* one period on the page: every word that can hold it ends in an empty <i>, sitting on the baseline */
 .end { position: relative; white-space: nowrap; }
 .end i { position: relative; display: inline-block; width: 0; height: 0; }
 .end i::after { content: ""; position: absolute; left: calc(var(--d) * .32); bottom: 0; width: var(--d); height: var(--d); border-radius: 50%; background: var(--dot); opacity: 0; }
 .end.on i::after { opacity: 1; }
+/* it is made of grains, and a few of them have rolled away */
+.end.on i::before { content: ""; position: absolute; left: calc(var(--d) * 1.32); bottom: 0; width: 1px; height: 1px; color: var(--dot); box-shadow: 1.5px 0, 3px 0, 6px 0, 10.5px 0, -9.5px 0; opacity: .75; }
 
 section { position: relative; margin-top: 44px; }
 h2 { font: inherit; color: var(--soft); margin-bottom: 6px; }
 article button { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; width: 100%; padding: 9px 0 10px; }
 .role { grid-column: 1 / -1; color: var(--soft); transition: color .16s; }
-.when { grid-column: 2; grid-row: 1; color: var(--soft); font-variant-numeric: tabular-nums; transition: color .16s; }
+.when { grid-column: 2; grid-row: 1; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .16s; }
 .more { height: 0; overflow: hidden; visibility: hidden; }
 .more > div { padding: 12px 0 26px; }
 figure { position: relative; height: 236px; margin-bottom: 12px; cursor: default; }
@@ -49,18 +52,19 @@ footer { display: flex; justify-content: space-between; align-items: baseline; m
 .look circle { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .look path { fill: currentColor; }
 
-.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
-/* at night the letters are dim until the light comes near them */
+/* by day it is ink, and soaks in under the letters. By night it is light, and the letters shine through it */
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+[data-look="dark"] .sky { z-index: 2; mix-blend-mode: lighten; }
 /* at night the dot is a lamp: words further away are dimmer. It can only darken what is brighter than itself, so the page behind stays perfectly flat */
 .night { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; mix-blend-mode: darken; }
-.lamp { position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; will-change: transform; background: radial-gradient(circle closest-side, #fff 0, #fff 2%, #b4b2ad 15%, #b4b2ad 100%); box-shadow: 0 0 0 40px #b4b2ad; }
+.lamp { position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; will-change: transform; background: radial-gradient(circle closest-side, #fff 0, #fff 2%, #cbc9c4 15%, #cbc9c4 100%); box-shadow: 0 0 0 40px #cbc9c4; }
 [data-look="dark"] .night { display: block; }
 .sky canvas { position: absolute; left: 0; top: 0; display: block; }
 
 :focus-visible { outline: 1.5px solid var(--dot); outline-offset: 5px; border-radius: 2px; }
 @media (hover: hover) {
-  nav a:hover, article button:hover .role, article button:hover .when { color: var(--ink); }
-  header p a:hover, article button:hover u { box-shadow: 0 1px 0 var(--soft); }
+  article button:hover .role, article button:hover .when { color: var(--ink); }
+  header p a:hover, nav a:hover, article button:hover u { box-shadow: 0 1px 0 var(--soft); }
 }
 
 @media (min-width: 960px) {
@@ -68,12 +72,14 @@ footer { display: flex; justify-content: space-between; align-items: baseline; m
   body { font-size: 18px; line-height: 29px; }
   main { padding-top: 118px; }
   h1 { font-size: 47px; line-height: 54px; }
+  nav a { line-height: 24px; }
   nav { justify-content: flex-start; max-width: none; gap: 28px; margin: 12px 0 36px; }
   section { margin-top: 46px; }
   h2 { position: absolute; right: calc(100% + 56px); top: 11px; margin: 0; }
   section { margin-top: 58px; }
   section + section { margin-top: 16px; }
-  article button { grid-template-columns: 188px 1fr auto; padding: 11px 0; }
+  .end.on i::before { width: 1.5px; height: 1.5px; box-shadow: 2px 0, 4px 0, 7.5px 0, 13px 0, -11px 0; }
+  article button { grid-template-columns: 200px 1fr auto; padding: 11px 0; }
   .role { grid-column: 2; }
   .when { grid-column: 3; }
   .more > div { padding: 14px 0 34px; }

@@ -1,5 +1,6 @@
-// The words stand on the page, and the light is real. There is one sun, the dot in the corner, and every dot on the wall
-// looks towards it and asks whether something is in the way. Pick it up and the whole page follows. Tap it and it sets.
+// The name is mounted a little way off the wall, like the letters of a sign, and the light is real. There is one sun, the dot
+// in the corner, and every dot on the wall looks towards it and asks whether something is in the way. Pick it up and the
+// letters come forward to meet it. Tap it and it sets.
 import { program, themeState, clock, bind, target, draw, paintText } from '../kit/gl.js';
 import noise from './noise.js';
 import solidGl from './solid.glsl';
@@ -16,11 +17,11 @@ const dpr = devicePixelRatio || 1, DOT = +q.get('dot') || (dpr >= 1.5 ? 2 : 1), 
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const DAY = ['#f5f4f0', '#d3d8e4', '#a3aecb', '#6d7ba6'], NIGHT = ['#0f1115', '#232833', '#3a4252', '#5a3c1d', '#b87424', '#ffc46b'];
 
-// ---- what stands on the wall: how high, and how soft its shadow is. Everything you read lies flat, but a row of the list is
-// a slab that comes up to meet the pointer and goes down under a finger
+// ---- what stands on the wall: how high, and how soft its shadow is. Only the name does, and not by much, until the light is in
+// your hand. The rest lies flat: an icon comes up to meet the pointer, and so does a row, which is a slab
 const big = innerWidth >= 960;
-const blocks = [['h1', big ? 44 : 23, 4, 1], ['nav svg', big ? 3 : 4, big ? 30 : 20], ['article button', 0, 22]]
-  .flatMap(([s, rest, soft, back = 0]) => $$(s).map((el) => ({ el, rest, soft, back, up: rest, to: rest, slab: el.matches('button'), hand: el.closest('a, button') })));
+const blocks = [['h1', big ? 10 : 5.5, 0, big ? 40 : 24], ['nav svg', 0, big ? 30 : 20], ['article button', 0, 22]]
+  .flatMap(([s, rest, soft, tall = 0]) => $$(s).map((el) => ({ el, rest, soft, tall, back: tall ? 1 : 0, up: rest, to: rest, slab: el.matches('button'), hand: el.closest('a, button') })));
 const pictures = $$('.pins').map((el) => ({ el, kind: el.dataset.scene, art: el.closest('article'), more: el.closest('.more'), open: 0, finger: null, r: null, t: 0 }));
 const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }; };
 function measure() { for (const b of [...blocks, ...pictures]) { Object.assign(b, rect(b.el)); if (b.slab) { b.x -= 14; b.w += 28; b.y += 1; b.h -= 1; } if (b.more) { const m = rect(b.more); b.clip = [m.y, m.y + m.h]; b.on = m.h > 2; } else b.on = true; } }
@@ -66,14 +67,16 @@ function anchor() {
   area = { y, w, h: HH / Q }; canvas.style.transform = `translate(0,${y}px)`; standing = '';
 }
 
-const sun = { x: 0, y: 0, hx: 0, hy: 0, z: 200, Z: 200, low: .38, wide: 40, size: 1, over: 0, high: 0, up: 1, held: null, dusk: 0 };
-const tall = (b) => (b.kind ? (b.r ? 15 * Math.min(1, b.open * 3) : 0) : b.up * b.grow);
+const WIDE = .2; // how wide the sun is, for its height
+const sun = { x: 0, y: 0, hx: 0, hy: 0, z: 200, Z: 200, low: .38, wide: 40, over: 0, high: 0, up: 1, held: null, dusk: 0 };
+const RISE = big ? 15 : 9; // how far the pictures come out of the wall
+const tall = (b) => (b.kind ? (b.r ? RISE * Math.min(1, b.open * 3) : 0) : (b.tall ? mix(b.tall, b.rest, sun.up) : b.up) * b.grow);
 let standing = '', lit = ''; // what stood on the wall, and the light it stood in, when it was last drawn
 function stand(W, HH, night) { // everything that stands on the wall, as heights
   gl.bindFramebuffer(gl.FRAMEBUFFER, H.fbo); gl.viewport(0, 0, W, HH); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
   gl.useProgram(solid.p); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.uniform2f(solid.u.uRes, W, HH);
   for (const b of [...blocks, ...pictures]) {
-    const h = tall(b), y = b.y - area.y; if (!b.on || h < .05 || y + b.h < 0 || y > area.h) continue;
+    const h = b.tall ? 0 : tall(b), y = b.y - area.y; if (!b.on || (!b.tall && h < .05) || y + b.h < 0 || y > area.h) continue;
     const c0 = b.clip ? Math.max(0, Math.round((b.clip[0] - area.y) * Q)) : 0, c1 = b.clip ? Math.min(HH, Math.round((b.clip[1] - area.y) * Q)) : HH; if (c1 <= c0) continue; gl.scissor(0, c0, W, c1 - c0);
     bind(gl, 0, b.kind ? b.tex : b.slab ? white : sheet, solid.u.uMask); gl.uniform4fv(solid.u.uCut, b.uv || [0, 0, 1, 1]);
     if (b.kind) gl.uniform4f(solid.u.uTo, Math.round(b.x * Q), Math.round(y * Q), b.r.w * b.pin, b.r.h * b.pin); else if (b.slab) gl.uniform4f(solid.u.uTo, ...[b.x, y, b.w, b.h].map((v) => Math.round(v * Q))); else gl.uniform4f(solid.u.uTo, (b.x - 6) * Q, (y - 4) * Q, (b.w + 12) * Q, (b.h + 8) * Q);
@@ -85,21 +88,21 @@ function stand(W, HH, night) { // everything that stands on the wall, as heights
 function strips(v0, v1, night, only) {
   const ly = sun.y - sun.high + scrollY, out = [];
   for (const b of [...blocks, ...pictures]) {
-    const h = tall(b); if (!b.on || h < .05) continue; const reachOf = (y) => clamp(((y - ly) / sun.z) * h, -h / sun.low, h / sun.low), m = 10 + h * .35 + (night && (b.back || b.kind) ? 44 : 0);
+    const h = tall(b), f = h / (sun.z - h); if (!b.on || h < .05) continue; const reachOf = (y) => (b.tall ? (y - ly) * f : clamp(((y - ly) / sun.z) * h, -h / sun.low, h / sun.low)), m = 10 + h * .35 + (b.tall ? sun.wide * f : 0) + (night && (b.back || b.kind) ? 44 : 0);
     let y0 = b.y + Math.min(0, reachOf(b.y)) - m, y1 = b.y + b.h + Math.max(0, reachOf(b.y + b.h)) + m; if (b.clip) { y0 = Math.max(y0, b.clip[0] - 60); y1 = Math.min(y1, b.clip[1] + 60); }
-    y0 = Math.max(v0, Math.floor((y0 - area.y) * Q)); y1 = Math.min(v1, Math.ceil((y1 - area.y) * Q)); if (y1 > y0) out.push({ y0, y1, h, go: !only || (b.kind && b.moved) });
+    y0 = Math.max(v0, Math.floor((y0 - area.y) * Q)); y1 = Math.min(v1, Math.ceil((y1 - area.y) * Q)); if (y1 > y0) out.push({ y0, y1, h: b.tall ? 0 : h, go: !only || (b.kind && b.moved) });
   }
   out.sort((a, b) => a.y0 - b.y0); const merged = []; for (const s of out) { const l = merged[merged.length - 1]; if (l && s.y0 <= l.y1 + 8) { l.y1 = Math.max(l.y1, s.y1); l.h = Math.max(l.h, s.h); l.go ||= s.go; } else merged.push(s); } return merged;
 }
 function paint() {
   anchor(); if (!gl) return flat(); const W = canvas.width, HH = canvas.height, night = sun.dusk > 0;
-  const what = blocks.map((b) => `${(b.up * b.grow).toFixed(2)},${b.y.toFixed(1)}`).join() + pictures.map((p) => p.open.toFixed(3) + p.y.toFixed(1)).join() + night, how = [sun.x, sun.y + scrollY, sun.z, sun.high, sun.up, sun.low, sun.dusk, scrollY].map((v) => v.toFixed(2)).join(), busy = pictures.some((p) => p.moved), same = what === standing && how === lit;
+  const name = tall(blocks[0]), what = blocks.map((b) => `${b.tall ? 0 : tall(b).toFixed(2)},${b.y.toFixed(1)}`).join() + pictures.map((p) => p.open.toFixed(3) + p.y.toFixed(1)).join() + night, how = [name, sun.x, sun.y + scrollY, sun.z, sun.high, sun.up, sun.low, sun.dusk, scrollY].map((v) => v.toFixed(2)).join(), busy = pictures.some((p) => p.moved), same = what === standing && how === lit;
   if (same && !busy) return; if (what !== standing || busy) stand(W, HH, night); standing = what; lit = how;
   const v0 = Math.max(0, Math.floor((scrollY - area.y - MARGIN) * Q)), v1 = Math.min(HH, Math.ceil((scrollY - area.y + innerHeight + MARGIN) * Q)), at = [sun.x * Q, (sun.y - sun.high + scrollY - area.y) * Q, sun.z * Q], all = strips(v0, v1, night, same);
   const wallOn = (y0, y1, tex) => { // dots
     if (y1 <= y0) return; gl.scissor(0, HH - y1, W, y1 - y0); if (!tex && !night) { const c = rgb(DAY[0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
     gl.useProgram(wall.p); bind(gl, 0, tex || S[0].tex, wall.u.uS); bind(gl, 1, H.tex, wall.u.uH); bind(gl, 2, grain, wall.u.uNoise); gl.uniform1f(wall.u.uBare, tex ? 0 : 1); gl.uniform2f(wall.u.uStrip, y0, y1);
-    gl.uniform2f(wall.u.uRes, W, HH); gl.uniform2f(wall.u.uFrom, 0, Math.round(area.y * Q)); gl.uniform3fv(wall.u.uSun, at); gl.uniform1f(wall.u.uQ, Q); gl.uniform1f(wall.u.uDusk, sun.dusk); gl.uniform2f(wall.u.uView, (scrollY - area.y) * Q, innerHeight * Q); gl.uniform1f(wall.u.uLamp, (big ? 1.25 : 1.75) * ease((sun.dusk - .62) / .38)); gl.uniform1f(wall.u.uMoon, mix(1.9, 1, sun.up)); gl.uniform1f(wall.u.uWide, sun.wide * Q);
+    gl.uniform2f(wall.u.uRes, W, HH); gl.uniform2f(wall.u.uFrom, 0, Math.round(area.y * Q)); gl.uniform3fv(wall.u.uSun, at); gl.uniform1f(wall.u.uQ, Q); gl.uniform1f(wall.u.uDusk, sun.dusk); gl.uniform2f(wall.u.uView, (scrollY - area.y) * Q, innerHeight * Q); gl.uniform1f(wall.u.uLamp, (big ? 1.1 : 1.3) * ease((sun.dusk - .62) / .38)); gl.uniform1f(wall.u.uMoon, mix(1.9, 1, sun.up)); gl.uniform4f(wall.u.uName, name / sun.z, clamp(sun.wide * (name / (sun.z - name)) * .13, .2, 3) * Q, mix(.8, .58, sun.up), Q); gl.uniform1f(wall.u.uWide, sun.wide * Q);
     gl.uniform3fv(wall.u.uDay, DAY.flatMap(rgb)); gl.uniform3fv(wall.u.uNight, NIGHT.flatMap(rgb)); draw(gl, null, W, HH);
   };
   let y = v0; gl.enable(gl.SCISSOR_TEST);
@@ -107,7 +110,7 @@ function paint() {
     if (!same) wallOn(y, s.y0); y = s.y1; if (!s.go) continue;
     gl.scissor(0, s.y0, W, s.y1 - s.y0); gl.useProgram(start.p); bind(gl, 1, H.tex, start.u.uH); draw(gl, S[0].fbo, W, HH);
     gl.useProgram(reach.p); gl.uniform2f(reach.u.uRes, W, HH); gl.uniform3fv(reach.u.uSun, at); gl.uniform1f(reach.u.uWide, sun.wide * Q); gl.uniform1f(reach.u.uLow, sun.low); gl.uniform2f(reach.u.uStrip, s.y0, s.y1);
-    const n = clamp(Math.ceil(Math.log2((s.h / sun.low) * Q + 2)), 2, 10); for (let i = 0; i < n; i++) { gl.uniform1f(reach.u.uStep, 1 << i); bind(gl, 0, S[i & 1].tex, reach.u.uS); draw(gl, S[1 - (i & 1)].fbo, W, HH); }
+    const n = s.h ? clamp(Math.ceil(Math.log2((s.h / sun.low) * Q + 2)), 2, 10) : 0; for (let i = 0; i < n; i++) { gl.uniform1f(reach.u.uStep, 1 << i); bind(gl, 0, S[i & 1].tex, reach.u.uS); draw(gl, S[1 - (i & 1)].fbo, W, HH); }
     wallOn(s.y0, s.y1, S[n & 1].tex);
   }
   if (!same) wallOn(y, v1);
@@ -116,15 +119,16 @@ function paint() {
 function flat() {
   const key = [scrollY > area.y ? area.y : 0, theme.now, pictures.map((p) => p.art.classList.contains('open')), area.w].join(); if (key === standing) return; standing = key; const W = canvas.width, HH = canvas.height, g = canvas.getContext('2d'), night = theme.now === 'dark', C = (night ? NIGHT : DAY).map((h) => rgb(h).map((v) => v * 255));
   const m = document.createElement('canvas'); m.width = W; m.height = HH; const k = m.getContext('2d', { willReadFrequently: true }); k.fillStyle = '#000'; k.fillRect(0, 0, W, HH); k.globalCompositeOperation = 'lighten';
-  for (const b of blocks) if (b.rest) { const c = `rgb(${Math.round(b.rest * Q)},0,${b.back ? 255 : 0})`, o = { left: 0, top: area.y - scrollY }; if (b.el.matches('svg')) { const s = (b.w / 24) * Q; k.setTransform(s, 0, 0, s, b.x * Q, (b.y - area.y) * Q); k.fillStyle = c; for (const p of $$('path', b.el)) k.fill(new Path2D(p.getAttribute('d')), 'evenodd'); k.setTransform(1, 0, 0, 1, 0, 0); } else paintText(k, b.el, o, Q, c); }
-  for (const p of pictures) if (p.r && p.art.classList.contains('open')) for (let y = 0, i = 0; y < p.r.h; y++) for (let x = 0; x < p.r.w; x++, i++) if (p.r.bytes[i] > 4) { k.fillStyle = `rgb(${Math.round((p.r.bytes[i] / 255) * 15 * Q)},255,0)`; k.fillRect(Math.round(p.x * Q) + x * p.pin, Math.round((p.y - area.y) * Q) + y * p.pin, p.pin, p.pin); }
+  for (const b of blocks) if (b.rest) { const c = '#00f', o = { left: 0, top: area.y - scrollY }; if (b.el.matches('svg')) { const s = (b.w / 24) * Q; k.setTransform(s, 0, 0, s, b.x * Q, (b.y - area.y) * Q); k.fillStyle = c; for (const p of $$('path', b.el)) k.fill(new Path2D(p.getAttribute('d')), 'evenodd'); k.setTransform(1, 0, 0, 1, 0, 0); } else paintText(k, b.el, o, Q, c); }
+  for (const p of pictures) if (p.r && p.art.classList.contains('open')) for (let y = 0, i = 0; y < p.r.h; y++) for (let x = 0; x < p.r.w; x++, i++) if (p.r.bytes[i] > 4) { k.fillStyle = `rgb(${Math.round((p.r.bytes[i] / 255) * RISE * Q)},255,204)`; k.fillRect(Math.round(p.x * Q) + x * p.pin, Math.round((p.y - area.y) * Q) + y * p.pin, p.pin, p.pin); }
   const d = k.getImageData(0, 0, W, HH).data, out = g.createImageData(W, HH), N = flat.N ||= Uint8Array.from(atob(noise), (c) => c.charCodeAt(0)), bn = (x, y) => (N[(y & 127) * 128 + (x & 127)] + .5) / 256, oy = Math.round(area.y * Q); place();
-  const lx = sun.hx * Q, ly = (sun.hy - sun.over) * Q, Z = sun.Z * Q, wide = sun.Z * .2 * Q, T = Math.max(...blocks.map((b) => b.rest)) * Q;
+  const lx = sun.hx * Q, ly = (sun.hy - sun.over) * Q, Z = sun.Z * Q, wide = sun.Z * WIDE * Q, T = RISE * Q, near = blocks[0].rest / sun.Z;
   const glow = new Float32Array(W * HH); if (night) { const box = (src, r) => { const t = new Float32Array(W * HH), o = new Float32Array(W * HH); for (let y = 0; y < HH; y++) { let v = 0; for (let x = -r; x < W; x++) { v += (x + r < W ? src[y * W + x + r] : 0) - (x - r - 1 >= 0 ? src[y * W + x - r - 1] : 0); if (x >= 0) t[y * W + x] = v / (2 * r + 1); } } for (let x = 0; x < W; x++) { let v = 0; for (let y = -r; y < HH; y++) { v += (y + r < HH ? t[(y + r) * W + x] : 0) - (y - r - 1 >= 0 ? t[(y - r - 1) * W + x] : 0); if (y >= 0) o[y * W + x] = v / (2 * r + 1); } } return o; }; const a = new Float32Array(W * HH); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 2] / 255; const b = box(box(a, 3), 3), c = box(box(a, 12), 12); for (let i = 0; i < a.length; i++) glow[i] = (b[i] * .5 + c[i] * .7) * (big ? 1.1 : 1.5); }
   for (let y = 0, i = 0; y < HH; y++) for (let x = 0; x < W; x++, i++) {
     const t = bn(x, y + oy), a = bn(x + 37, y + oy + 71) * 6.283, r = Math.sqrt(bn(x + 89, y + oy + 17)) * wide, dx = lx + Math.cos(a) * r - x, dy = ly + Math.sin(a) * r - y, L = Math.hypot(dx, dy), e = Math.max(Z / L, .38), own = d[i * 4 + 1] ? d[i * 4] : 0, far = Math.min(L, (T - own) / e); let hit = 0;
     for (let s = 1.2; s < far; s += s < 12 ? 1 : 1.7) { const X = (x + (dx / L) * s) | 0, Y = (y + (dy / L) * s) | 0; if (X < 0 || Y < 0 || X >= W || Y >= HH) break; if (d[(Y * W + X) * 4] - own > s * e + .5) { hit = s; break; } }
-    const q0 = hit ? .74 - .61 * clamp(hit / Q / 100) : 0, moon = (.055 + .28 / (1 + (L / Q / 210) ** 2)) * (hit ? 0 : 1), lamp = glow[i], n = moon + lamp, c = night ? (t < n ? (t < lamp ? (t < lamp * lamp * .7 ? 5 : t < lamp * .5 ? 4 : 3) : t < moon * .3 ? 2 : 1) : 0) : t < q0 ? (t < q0 * q0 * .75 ? 3 : t < q0 * .55 ? 2 : 1) : 0;
+    const nx = Math.round(x + (lx + Math.cos(a) * r * .13 - x) * near), ny = Math.round(y + (ly + Math.sin(a) * r * .13 - y) * near), name = nx >= 0 && ny >= 0 && nx < W && ny < HH && !d[(ny * W + nx) * 4 + 1] ? d[(ny * W + nx) * 4 + 2] / 255 : 0; if (name > t) hit ||= 1;
+    const q0 = Math.max(name * .58, hit > 1 ? .74 - .61 * clamp(hit / Q / 100) : 0), moon = (.055 + .28 / (1 + (L / Q / 210) ** 2)) * (hit ? 0 : 1), lamp = glow[i], n = moon + lamp, c = night ? (t < n ? (t < lamp ? (t < lamp * lamp * .7 ? 5 : t < lamp * .5 ? 4 : 3) : t < moon * .3 ? 2 : 1) : 0) : t < q0 ? (t < q0 * q0 * .75 ? 3 : t < q0 * .55 ? 2 : 1) : 0;
     out.data[i * 4] = C[c][0]; out.data[i * 4 + 1] = C[c][1]; out.data[i * 4 + 2] = C[c][2]; out.data[i * 4 + 3] = 255;
   }
   g.putImageData(out, 0, 0);
@@ -133,8 +137,8 @@ function flat() {
 // ---- time --------------------------------------------------------------------------------------------------
 const disc = $('.sun'); let busyUntil = 0, born = 0;
 function place() { // the day is as long as the page: the sun starts in the corner and goes down in the margin
-  const m = $('main').getBoundingClientRect(), all = document.body.scrollHeight - innerHeight, k = all > 30 ? clamp(scrollY / all) : 0, out = clamp(scrollY / 90);
-  sun.hx = big ? Math.min(m.right + 46, innerWidth - 30) : innerWidth - mix(35, 12, out); sun.hy = mix(big ? 76 : 46, innerHeight * .9, k); sun.size = big ? 1 : mix(1, .72, out);
+  const m = $('main').getBoundingClientRect(), all = document.body.scrollHeight - innerHeight, k = all > 30 ? clamp(scrollY / all) : 0, f = $('footer p').getBoundingClientRect(), low = f.top + f.height / 2 + scrollY - Math.max(all, 0);
+  if (big) { sun.hx = Math.min(m.right + 58, innerWidth - 34); sun.hy = mix(76, low, k); } else { const S = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, out = all > 260 ? S(scrollY / 110) * (1 - S((scrollY - all + 130) / 120)) : 0; sun.hx = innerWidth + mix(-35, 150, out); sun.hy = mix(46, low, S(k)); } // on a phone it leaves the window while you read, and comes back for the end of the page
   sun.Z = clamp(innerWidth * .44, 190, 640) * mix(1, .78, k * k); sun.over = (big ? 430 : 70) * (1 - k); // it stands a little higher in the sky than it looks
 }
 const ticker = clock((t, dt, last = true) => {
@@ -147,8 +151,8 @@ const ticker = clock((t, dt, last = true) => {
   const down = clamp(sun.dusk * 2), moon = ease(sun.dusk * 2 - 1); sun.up += ((sun.held ? 0 : 1) - sun.up) * (1 - Math.exp(-dt * 8)); if (Math.abs((sun.held ? 0 : 1) - sun.up) > .01) live = true;
   sun.x = sun.px - (1 - rise) * (innerWidth * .9) + (sun.dusk < .5 ? -down * down * innerWidth * .12 : 0);
   sun.y = sun.py + (1 - rise) ** 2 * innerHeight * .8 + (sun.dusk < .5 ? down ** 1.6 * (innerHeight + 60 - sun.py) : -(1 - moon) * (sun.py + 60));
-  sun.z = sun.Z * mix(big ? .42 : .8, 1, sun.up) * mix(1, .26, sun.dusk < .5 ? down ** 2 : 0) * mix(.5, 1, rise); sun.low = mix(.38, .09, sun.dusk < .5 ? down ** 2 : 0); sun.wide = sun.Z * .2; sun.high = sun.over * sun.up * (sun.dusk < .5 ? 1 - down : 1);
-  disc.style.transform = `translate(${sun.x}px,${sun.y}px) scale(${mix(1, sun.size, sun.up)})`; disc.classList.toggle('moon', sun.dusk >= .5);
+  sun.z = sun.Z * mix(big ? .62 : .86, 1, sun.up) * mix(1, .26, sun.dusk < .5 ? down ** 2 : 0) * mix(.5, 1, rise); sun.low = mix(.38, .09, sun.dusk < .5 ? down ** 2 : 0); sun.wide = sun.Z * WIDE; sun.high = sun.over * sun.up * (sun.dusk < .5 ? 1 - down : 1);
+  disc.style.transform = `translate(${sun.x}px,${sun.y}px)`; disc.classList.toggle('moon', sun.dusk >= .5);
   for (const b of blocks) { const d = b.to - b.up; b.up += d * (1 - Math.exp(-dt * 20)); if (Math.abs(d) > .03) live = true; else b.up = b.to; b.grow = still ? 1 : ease(born / .9); if (b.grow < 1) live = true; }
   for (const p of pictures) {
     p.moved = false; const want = p.art.classList.contains('open') ? 1 : 0; if (!want && p.open === 0) continue;
