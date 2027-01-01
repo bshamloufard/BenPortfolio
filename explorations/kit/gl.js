@@ -115,7 +115,7 @@ export function paintText(ctx, el, origin, scale, colour, all = false) {
 export function themeState(onChange) {
   const root = document.documentElement;
   const media = matchMedia('(prefers-color-scheme: dark)');
-  let own = null;
+  let own = new URLSearchParams(location.search).get('look');
   const read = () => own || root.dataset.theme || (media.matches ? 'dark' : 'light');
   let now = read();
   root.dataset.look = now;

@@ -12,6 +12,9 @@ const names = (await readdir(here, { withFileTypes: true }))
   .map((d) => d.name)
   .filter((n) => !wanted.length || wanted.includes(n));
 
+// Day or night is settled before the first paint, so a phone that is already dark never sees a white page
+const first = `{const r=document.documentElement;r.dataset.look=new URLSearchParams(location.search).get('look')||r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}`;
+
 for (const name of names) {
   const dir = join(here, name);
   let html = await readFile(join(dir, 'index.html'), 'utf8');
@@ -31,7 +34,7 @@ for (const name of names) {
     loader: { '.glsl': 'text', '.png': 'dataurl', '.webp': 'dataurl' },
   });
   html = html
-    .replace('<!-- css -->', () => `<style>\n${css}\n</style>`)
+    .replace('<!-- css -->', () => `<script>${first}</script>\n<style>\n${css}\n</style>`)
     .replace('<!-- js -->', () => `<script>\n${js.outputFiles[0].text.replaceAll('</script', '<\\/script')}\n</script>`);
   await mkdir(join(here, 'out', name), { recursive: true });
   await writeFile(join(here, 'out', name, 'index.html'), html);
