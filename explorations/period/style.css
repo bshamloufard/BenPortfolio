@@ -51,8 +51,10 @@ footer { display: flex; justify-content: space-between; align-items: baseline; m
 
 .sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 /* at night the letters are dim until the light comes near them */
-.lamp { display: none; position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; will-change: transform; background: radial-gradient(circle closest-side, #11121400 0, #11121400 2%, #11121440 15%, #11121440 100%); box-shadow: 0 0 0 40px #11121440; }
-[data-look="dark"] .lamp { display: block; }
+/* at night the dot is a lamp: words further away are dimmer. It can only darken what is brighter than itself, so the page behind stays perfectly flat */
+.night { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; mix-blend-mode: darken; }
+.lamp { position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; will-change: transform; background: radial-gradient(circle closest-side, #fff 0, #fff 2%, #b4b2ad 15%, #b4b2ad 100%); box-shadow: 0 0 0 40px #b4b2ad; }
+[data-look="dark"] .night { display: block; }
 .sky canvas { position: absolute; left: 0; top: 0; display: block; }
 
 :focus-visible { outline: 1.5px solid var(--dot); outline-offset: 5px; border-radius: 2px; }

@@ -82,7 +82,7 @@ export function draw(gl, fbo, w, h) {
 
 // Paint real DOM text into a 2D canvas, glyph by glyph, exactly where the browser put it.
 // Kerning and tracking come out right because every character is measured, not guessed.
-export function paintText(ctx, el, origin, scale, colour) {
+export function paintText(ctx, el, origin, scale, colour, all = false) {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   ctx.fillStyle = colour;
@@ -91,7 +91,7 @@ export function paintText(ctx, el, origin, scale, colour) {
   while (walker.nextNode()) {
     const node = walker.currentNode;
     const cs = getComputedStyle(node.parentElement);
-    if (cs.visibility === 'hidden') continue;
+    if (cs.visibility === 'hidden' && !all) continue;
     const size = parseFloat(cs.fontSize);
     ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${size * scale}px ${cs.fontFamily}`;
     const m = ctx.measureText('Hg');

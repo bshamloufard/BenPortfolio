@@ -3,18 +3,28 @@
 Opening screens for the new main page. Nothing in here ships: the site is served from `public/`, and the builds land in
 `out/`, which git ignores.
 
-| Folder | Idea | Day | Night | Touch |
-| --- | --- | --- | --- | --- |
-| `tower/` | Every dot is a room with somebody at work in it. Together the rooms draw one giant. | Mirror glass, the giant is made of open windows | Lanterns | He comes to your finger, bends, runs. When fingertips meet, a wave goes through the building. |
-| `ground/` | The page is land. Rain carves it while you watch, and the words are the sea around it. | Blue rivers in pale rock | Lava in basalt | Press and a mountain rises. It cools, and rain takes it down again. |
-| `flock/` | A murmuration bursts out of the name. Nobody leads, each bird only feels its neighbours. | Dusk | A full moon | Swipe and you are a hawk. Hold still and they gather around your finger. |
-| `lamp/` | A spare. It lost the first blind critique and was replaced by `tower/`. | | | |
+## Second round: quiet until you touch it
+
+Each one grows out of something today's page already has.
+
+| Folder | Comes from | Idea | Day | Night | Touch |
+| --- | --- | --- | --- | --- | --- |
+| `daylight/` | The light/dark switch | The words stand on the page and the light is real. The dot in the corner is the sun. | Blue shadows on a white wall | The sun has set, and there are lamps behind the name | Carry the sun and every shadow follows. Tap it and it sets. Scrolling moves it down the margin. |
+| `rubbing/` | The word "behind" | The page is a sheet of paper lying on cast iron. | Graphite | Gold wax on black | Rub and what is underneath comes through. Keep going and the rings turn. |
+| `period/` | The blue period after the name | One dot, made of thousands of grains, is always at the end of whatever you are looking at. | Blue ink | An amber lamp | Pick it up and write. Point at a link and it unfolds into an icon. Open a job and it pours into a picture. |
+
+## First round: rejected, too loud
+
+`tower/`, `ground/`, `flock/`, and `lamp/`, which had already lost the first blind critique.
+
+## Running them
 
 `RULES.md` holds the five rules every screen is checked against. `kit/` is the little that the directions share.
 
 ```bash
 node build.mjs            # every direction, each as one self-contained out/<name>/index.html
-node build.mjs tower      # one of them
+node build.mjs daylight   # one of them
 ```
 
-Handy in the address bar: `?look=light`, `?look=dark`, and `?still` for the picture people get with reduced motion.
+Handy in the address bar: `?look=light`, `?look=dark`, `?still` for the picture people get with reduced motion, and `?nogl`
+for the one they get without WebGL.
