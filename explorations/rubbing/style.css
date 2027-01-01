@@ -1,0 +1,65 @@
+@font-face { font-family: "Geist"; src: url(../fonts/geist-400.woff2) format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Geist"; src: url(../fonts/geist-500.woff2) format("woff2"); font-weight: 500; font-display: block; }
+
+:root { --paper: #fbfbf9; --ink: #232428; --soft: #717378; --hair: #e2e2df; --pad: 24px; color-scheme: light; }
+:root[data-look="dark"] { --paper: #121110; --ink: #ebe7de; --soft: #a19d94; --hair: #2b2926; color-scheme: dark; }
+
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body {
+  position: relative; background: var(--paper); color: var(--ink); overflow-x: hidden;
+  font: 400 16px/25px "Geist", system-ui, sans-serif; letter-spacing: -.008em;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+a, button { color: inherit; font: inherit; letter-spacing: inherit; text-decoration: none; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
+b { font-weight: 500; }
+
+main { position: relative; z-index: 2; display: flow-root; padding: 0 var(--pad) 40px; }
+/* where something lies under the paper */
+.plate { --r: min(300px, 100vw - 2 * var(--pad)); width: var(--r); height: var(--r); touch-action: pan-y; cursor: crosshair; position: relative; user-select: none; -webkit-user-select: none; }
+.big { --r: min(345px, 100vw - 2 * var(--pad)); margin: -16px auto 0; display: grid; place-items: center; }
+.flat { position: absolute; max-width: none; }
+h1 { font: 500 calc(var(--r) * .1075)/1 "Geist", system-ui, sans-serif; letter-spacing: -.035em; white-space: nowrap; }
+[data-ready] h1 { color: transparent; }
+
+.text { display: flex; flex-direction: column; margin-top: 18px; }
+p + p { margin-top: 12px; }
+nav { display: flex; justify-content: space-between; width: 100%; max-width: 330px; margin: 0 auto 20px; }
+nav a { display: grid; justify-items: center; gap: 7px; font-weight: 500; font-size: 15px; line-height: 20px; padding: 6px 0; }
+.coin { --r: 42px; display: block; cursor: pointer; touch-action: manipulation; }
+section { margin-top: 32px; }
+h2 { font: inherit; color: var(--soft); margin-bottom: 4px; }
+article { border-top: 1px solid var(--hair); }
+section article:last-child { border-bottom: 1px solid var(--hair); }
+article button { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; width: 100%; padding: 11px 0 12px; }
+article button span { grid-column: 1 / -1; color: var(--soft); }
+time { grid-column: 2; grid-row: 1; color: var(--soft); font-variant-numeric: tabular-nums; }
+.more { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .42s cubic-bezier(.3, .9, .25, 1), visibility 0s .42s; }
+.more > div { overflow: hidden; min-height: 0; }
+.open .more { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.in { padding: 14px 0 30px; }
+ul { list-style: none; padding: 0; margin-top: 22px; }
+li + li { margin-top: 10px; }
+footer { display: flex; justify-content: space-between; align-items: baseline; margin-top: 46px; color: var(--soft); }
+.look { width: 44px; height: 44px; margin: -14px -14px 0 0; display: grid; place-items: center; color: var(--soft); flex: none; }
+.look circle { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.look path { fill: currentColor; }
+
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.sky canvas { position: absolute; left: 0; top: 0; display: block; }
+:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 4px; border-radius: 2px; }
+
+@media (min-width: 960px) {
+  main { display: grid; grid-template-columns: 480px minmax(0, 600px); column-gap: clamp(56px, 7vw, 104px); justify-content: center; padding-top: 92px; }
+  .big { --r: 480px; position: sticky; top: 92px; margin: 0; }
+  .text { margin-top: 46px; }
+  .intro { order: -1; }
+  article .plate { --r: 264px; }
+  nav { max-width: none; justify-content: flex-start; gap: 30px; margin: 22px 0 0; }
+  nav a { grid-auto-flow: column; align-items: center; gap: 10px; font-size: 16px; }
+  article button { grid-template-columns: 172px 1fr auto; padding: 13px 0; }
+  article button span { grid-column: 2; }
+  time { grid-column: 3; }
+  .in { display: grid; grid-template-columns: 264px 1fr; gap: 32px; padding: 16px 0 34px; }
+  ul { margin: 2px 0 0; font-size: 15px; line-height: 22px; }
+}

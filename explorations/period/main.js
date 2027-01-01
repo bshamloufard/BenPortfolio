@@ -180,7 +180,7 @@ function update(t, dt) {
       }
     }
     if (JUMP[i]) { JUMP[i] = 0; X[i] = x; Y[i] = y; continue; }
-    const k = still ? 1 : 1 - Math.exp(-dt * (soft ? K[i] + (5 + 9 * LAG[i] - K[i]) * soft : pen ? 90 : intro ? 46 : K[i] * (out || pic ? 1 : 3)));
+    const k = still ? 1 : 1 - Math.exp(-dt * (soft ? K[i] + (5 + 9 * LAG[i] - K[i]) * soft : pen ? 90 : intro ? 46 : K[i] * (pic?.icon ? 2.4 : out || pic ? 1 : 3)));
     x -= X[i]; y -= Y[i]; X[i] += x * k; Y[i] += y * k;
     const m = Math.abs(x) + Math.abs(y); if (m > far) far = m;
   }
