@@ -20,7 +20,7 @@ float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.6,
 `;
 
 export const SEED = HEAD + `
-uniform vec4 uBox[16]; uniform int uBoxes; uniform float uSeed,uCell,uShore,uBay,uBig,uBend; uniform vec2 uSize; layout(location=0) out uvec4 o;
+uniform vec4 uBox[16]; uniform vec2 uWay[5]; uniform float uValley; uniform int uBoxes; uniform float uSeed,uCell,uShore,uBay,uBig,uBend; uniform vec2 uSize; layout(location=0) out uvec4 o;
 void main(){
   vec2 c=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y), p=c*uCell;                  // css px, y down
   float d=0.; for(int i=0;i<uBoxes;i++){ vec2 q=max(max(uBox[i].xy-p,p-uBox[i].zw),0.); d+=exp(-length(q)/uBend); } d=-log(d+1e-30)*uBend;
@@ -28,6 +28,8 @@ void main(){
   float coast=d-uShore-uBay*max(0.,n*1.7-.4)-uBay*.3*m;                            // the words keep the land at a distance
   float up=.25+1.5*smoothstep(.25,.75,fbm(p/(190.*uBig)+uSeed*5.)); up*=smoothstep(-10.,90.,coast);
   float h=max(coast,0.)*.012+.05*fbm(p/22.+uSeed*3.)+.02*hash(c);                  // already leaning towards the sea
+  float v=1e4; for(int i=0;i<4;i++){ vec2 a=uWay[i],b=uWay[i+1],ab=b-a; float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.); v=min(v,length(p-a-ab*t+vec2(noise(p/38.+uSeed),noise(p/38.+uSeed+9.))*44.-22.)); }
+  float old=uValley*exp(-v*v/(2.*52.*52.)); up*=1.-.72*min(old,1.); h*=1.-.75*min(old,1.);
   uint rock=uint(clamp(.15+1.1*fbm(p/26.+uSeed*9.),0.,1.)*63.); bool sea=coast<=0.;
   uint far=uint(clamp(sea?-coast*16.:up*1000.,1.,4095.));
   o=uvec4(floatBitsToUint(sea?0.:h),floatBitsToUint(1.),8u|(rock<<4)|(sea?1024u:0u)|(far<<11),floatBitsToUint(sea?0.:h));

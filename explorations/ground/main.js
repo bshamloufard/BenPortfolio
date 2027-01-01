@@ -17,9 +17,9 @@ const gl = getGL(canvas);
 if (!gl) { root.dataset.ready = '1'; throw new Error('no WebGL2: the page stays as it is, words on paper'); }
 const pSeed = program(gl, S.SEED, undefined, 'seed'), pStep = program(gl, S.STEP, undefined, 'step'), pShow = program(gl, S.SHOW, undefined, 'show'), pPage = program(gl, S.PAGE, undefined, 'page');
 
-// light: paper, sand, rust, ink, river, water line, fresh rock.  dark: rock, red, orange, white hot, moon, -, -
+// light: paper, slope, shade, ink, river, water line, fresh rock.  dark: rock, red, orange, white hot, moon, -, -
 const INK = {
-  light: ['#f1eee5', '#ecb78e', '#c8481c', '#15150f', '#1c43ff', '#1c43ff', '#ff4a12'],
+  light: ['#f5f6f2', '#e3e8de', '#b4c1b1', '#15181a', '#1c43ff', '#1c43ff', '#ff4a12'],
   dark: ['#0b0a0c', '#a3190c', '#ff5a14', '#ffe08a', '#27409c', '#0b0a0c', '#ffe08a'],
 };
 const pal = (q.get('pal') || '').split(',').filter(Boolean).map((c) => '#' + c);
@@ -47,6 +47,8 @@ function fit() {
   gl.uniform4fv(u.uBox, boxes.slice(0, 16).flat()); gl.uniform1i(u.uBoxes, Math.min(16, boxes.length));
   gl.uniform1f(u.uSeed, num('seed', 11.7)); gl.uniform1f(u.uCell, cell); gl.uniform2f(u.uSize, w, h); gl.uniform1f(u.uBig, num('big', wide ? 1.5 : 1));
   gl.uniform1f(u.uBend, num('bend', wide ? 26 : 16)); gl.uniform1f(u.uShore, num('shore', wide ? 26 : 14)); gl.uniform1f(u.uBay, num('bay', wide ? 80 : 40));
+  const way = (wide ? [[1.04, .12], [.86, .3], [.68, .5], [.53, .74], [.44, .9]] : [[1.05, .36], [.72, .42], [.56, .54], [.36, .63], [.2, .8]]).flatMap(([x, y]) => [x * W, y * H]);
+  gl.uniform2fv(u.uWay, way); gl.uniform1f(u.uValley, num('valley', 1));
   draw(gl, state.write.fbo, w, h); state.swap(); age = 0;
 }
 

@@ -1,6 +1,6 @@
 @font-face { font-family: Name; src: url(../fonts/newsreader-display-500.woff2) format('woff2'); font-display: block; }
 @font-face { font-family: Text; src: url(../fonts/host-grotesk-500.woff2) format('woff2'); font-display: block; }
-:root { --paper: #f1eee5; --ink: #15150f; --dim: #15150f9c; color-scheme: light; }
+:root { --paper: #f5f6f2; --ink: #15181a; --dim: #15181a9c; color-scheme: light; }
 :root[data-look='dark'] { --paper: #0b0a0c; --ink: #f6efe0; --dim: #f6efe094; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -13,6 +13,9 @@ h1 span { display: block; width: max-content; }
 nav { position: absolute; left: 16px; right: 16px; bottom: 16px; display: grid; grid-template-columns: 5fr 2fr; pointer-events: none; }
 ul { list-style: none; }
 a { display: block; color: inherit; text-decoration: none; width: max-content; pointer-events: auto; }
+a:hover { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.tag { color: var(--dim); }
+.go { width: 9px; height: 9px; margin-left: 1px; fill: currentColor; }
 i { font-style: normal; color: var(--dim); margin-left: .3em; }
 .look { position: absolute; right: 2px; top: 4px; width: 50px; height: 48px; border: 0; background: none; color: inherit; cursor: pointer; }
 .look svg { width: 27px; height: 21px; fill: currentColor; }

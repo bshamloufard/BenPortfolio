@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tower</title>
-<meta name="claude:search" content="Opening screen study for a personal résumé site. The page is a facade and every dot is a room with someone working in it. Together the rooms draw one giant that walks. Touch the building and the giant comes to your finger. By day the rooms answer with awnings, at night with lamps.">
+<meta name="claude:search" content="Opening screen study for a personal résumé site. The page is a glass tower and every dot is a room with somebody at work in it. Together the rooms draw one giant who walks past. Touch the building and he comes to your finger; when fingertips meet, the whole building lights up. By day the panes mirror the sky, at night the rooms are lanterns.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- css -->
 </head>
@@ -14,19 +14,20 @@
   <h1><span>Ben</span> <span>Shamloufard</span></h1>
   <nav>
     <ul class="work" id="work" aria-label="Work">
+      <li class="tag" aria-hidden="true">Work</li>
       <li><a href="#valkai">Valkai <i>2026</i></a></li>
       <li><a href="#ramp">Ramp <i>2026</i></a></li>
       <li><a href="#amazon">Amazon <i>2025</i></a></li>
       <li><a href="#bair">Berkeley AI Research <i>2025</i></a></li>
     </ul>
     <ul aria-label="Links">
-      <li><a href="https://b3n.ai/resume.pdf">Résumé</a></li>
+      <li><a class="cv" href="https://b3n.ai/resume.pdf">Résumé <svg class="go" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h6v6H6V2H5V1H1zM4 2h1v1H4zM3 3h1v1H3zM2 4h1v1H2zM1 5h1v1H1zM0 6h1v1H0z"/></svg></a></li>
       <li><a href="https://github.com/bshamloufard">GitHub</a></li>
       <li><a href="https://www.linkedin.com/in/benshamloufard/">LinkedIn</a></li>
       <li><a href="mailto:bshamloufard@berkeley.edu">Email</a></li>
     </ul>
   </nav>
-  <button class="look" type="button" aria-label="Switch between day and night"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1h12v2H2zM2 17h12v2H2zM3 3h2v14H3zM11 3h2v14h-2zM7 3h2v14H7z"/></svg></button>
+  <button class="look" type="button" aria-label="Switch between day and night"><svg viewBox="0 0 13 16" shape-rendering="crispEdges" aria-hidden="true"><path class="day" d="M0 0h13v1H0zM0 15h13v1H0zM0 1h1v14H0zM12 1h1v14h-1zM5 6h3v3H5zM6 9h1v1H6zM4 10h5v1H4zM3 11h7v1H3zM3 12h1v2H3zM5 12h3v3H5zM9 12h1v2H9z"/><path class="night" fill-rule="evenodd" d="M0 0h13v16H0zM5 6h3v3H5zM6 9h1v1H6zM4 10h5v1H4zM3 11h7v1H3zM3 12h1v2H3zM5 12h3v3H5zM9 12h1v2H9z"/></svg></button>
 </main>
 <!-- js -->
 </body>

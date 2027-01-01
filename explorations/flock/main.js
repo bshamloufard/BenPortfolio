@@ -17,11 +17,11 @@ stage.querySelector('.look').addEventListener('click', () => theme.toggle());
 const gl = getGL(canvas, { depth: true });
 if (!gl) { root.dataset.ready = '1'; throw new Error('no WebGL2: the page stays as it is, words on paper'); }
 gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
-const pFly = program(gl, S.FLY, undefined, 'fly'), pDrop = program(gl, S.DROP_F, S.DROP_V, 'drop'), pBlur = program(gl, S.BLUR, undefined, 'blur'), pBird = program(gl, S.BIRD_F, S.BIRD_V, 'bird');
+const pFly = program(gl, S.FLY, undefined, 'fly'), pDrop = program(gl, S.DROP_F, S.DROP_V, 'drop'), pBlur = program(gl, S.BLUR, undefined, 'blur'), pBird = program(gl, S.BIRD_F, S.BIRD_V, 'bird'), pMoon = program(gl, S.MOON, undefined, 'moon');
 
 const INK = {
   light: { paper: '#ffb52b', ink: ['#0f0f0e', '#0f0f0e', '#d4580a', '#fff8e4'] },       // dusk: near, perched, far, frightened
-  dark: { paper: '#07080b', ink: ['#fff3d0', '#ffa51c', '#2a47d8', '#ff4a12'] },
+  dark: { paper: '#07080b', ink: ['#fff3d0', '#6f8cff', '#2a47d8', '#ffa51c'], moon: ['#f8efd6', '#b9ae93'] },   // glint, lit, in the dark, frightened
 };
 const pal = (q.get('pal') || '').split(',').filter(Boolean).map((c) => '#' + c);
 if (pal.length) { const l = INK[theme.now]; l.paper = pal[0]; l.ink = l.ink.map((c, i) => pal[i + 1] || c); root.style.setProperty('--paper', pal[0]); if (pal[5]) root.style.setProperty('--ink', pal[5]); }
@@ -139,21 +139,27 @@ function sim(t, dt) {
   gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uT, t + num('from', 0)); gl.uniform1f(u.uCalm, mood.calm); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
   const size = Math.min(W, H), L = mood.lure, mix = (a, b) => a + (b - a) * L;
   gl.uniform4f(u.uHawk, mood.hx, mood.hy, num('reach', wide ? 130 : 84), mood.hawk);
-  gl.uniform4f(u.uRule, num('align', 1.6), num('press', 1.4), num('home', 1) * mix(1, 2.6), num('air', wide ? 1.3 : .9) * mix(1, .45));
-  gl.uniform1f(u.uSpeed, num('speed', wide ? 190 : 130)); gl.uniform1f(u.uRho, num('rho', wide ? 4 : 5)); gl.uniform1f(u.uTurn, num('turn', 2.2)); gl.uniform1f(u.uClear, num('clear', wide ? 44 : 27)); gl.uniform2f(u.uLag, num('lag', 1.15), num('pull', 9)); gl.uniform1f(u.uFold, num('fold', wide ? 1.6 : 1.3));
+  gl.uniform4f(u.uRule, num('align', 1.6), num('press', 1.4), num('home', 1) * mix(1, 2.6), num('air', wide ? 1.3 : 1.2) * mix(1, .45));
+  gl.uniform1f(u.uSpeed, num('speed', wide ? 190 : 130)); gl.uniform1f(u.uRho, num('rho', wide ? 4 : 5)); gl.uniform1f(u.uTurn, num('turn', 2.2)); gl.uniform1f(u.uClear, num('clear', wide ? 44 : 27)); gl.uniform2f(u.uLag, num('lag', 1.15), num('pull', 9)); gl.uniform1f(u.uFold, num('fold', wide ? 1.6 : 1.7));
   const cx = W * num('cx', wide ? .52 : .52), cy = H * num('cy', wide ? .36 : .38);
   gl.uniform3f(u.uHome, mix(cx + W * .1 * Math.sin(t * .5), hand.x), mix(cy + H * .05 * Math.sin(t * .37 + 1), hand.y), D * .5);
   gl.uniform3f(u.uRoom, mix(W * num('rx', wide ? .75 : .5), size * .2), mix(H * num('ry', wide ? .3 : .27), size * .2), D * mix(.45, .22));
-  gl.uniform4fv(u.uBox, boxes.slice(0, 14).flat()); gl.uniform1i(u.uBoxes, Math.min(14, boxes.length)); gl.uniform1i(u.uNames, 1);
+  gl.uniform1f(u.uLone, 1 - num('lone', wide ? .0011 : .0021)); gl.uniform4fv(u.uBox, boxes.slice(0, 14).flat()); gl.uniform1i(u.uBoxes, Math.min(14, boxes.length)); gl.uniform1i(u.uNames, 1);
   draw(gl, next.fbo, row, row); [now, next] = [next, now];
 }
+const moon = () => [W * num('mx', wide ? .6 : .52), H * num('my', wide ? .37 : .36), num('mr', wide ? H * .31 : W * .39)];
 function show() {
   const look = INK[theme.now]; common(pBird); const u = pBird.u;
   bind(gl, 0, now.tex[0], u.uP); bind(gl, 1, now.tex[1], u.uV); gl.uniform1i(u.uRow, row);
   gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uDot, num('dot', wide ? 1.25 : 1.15)); gl.uniform1f(u.uBird, num('bird', wide ? 3.4 : 3.2)); gl.uniform1f(u.uT, time.t); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
   gl.uniform3fv(u.uInk, look.ink.flatMap(hex)); gl.uniform4fv(u.uQuiet, quiet.slice(0, 6).flat()); gl.uniform1i(u.uQuiets, Math.min(6, quiet.length));
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...hex(look.paper), 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.DEPTH_TEST);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(u.uLone, 1 - num('lone', wide ? .0011 : .0021)); gl.uniform3fv(u.uPaper, hex(look.paper)); gl.uniform3f(u.uMoon, ...moon());
+  if (look.moon) {
+    const m = pMoon.u; gl.disable(gl.DEPTH_TEST); gl.useProgram(pMoon.p); gl.uniform3f(m.uMoon, ...moon()); gl.uniform3fv(m.uPaper, hex(look.paper)); gl.uniform3fv(m.uFace, hex(look.moon[0])); gl.uniform3fv(m.uSea, hex(look.moon[1]));
+    gl.uniform1f(m.uDpr, dpr); gl.uniform1f(m.uDot, num('dot', wide ? 1.25 : 1.15)); gl.uniform1f(m.uH, canvas.height); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(pBird.p); gl.enable(gl.DEPTH_TEST);
+  }
+  gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.DEPTH_TEST);
 }
 
 time = clock((t, dt, last = true) => { sim(t, dt); if (last) show(); });
