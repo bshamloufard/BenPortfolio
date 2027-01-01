@@ -150,15 +150,16 @@ export const scenes = {
   // Berkeley AI Research: one of the generated images. By day its shadows are drawn, at night its lights.
   // Push the ink aside and the picture itself is under it. Tap, and the ink becomes the frame.
   orchard: ({ N, SX, SY, TONE, grain, look }) => {
-    const f = touch(), img = new Image(); let R, lum, seats, shot, wide = 0, to = 0, cx = 0, cy = 0; img.src = orchard; img.alt = 'A procedurally generated orchard with fruit trees, grass, and rocks';
+    const f = touch(), img = new Image(); let R, lum, seats, pale, shot, wide = 0, to = 0, cx = 0, cy = 0; img.src = orchard; img.alt = 'A procedurally generated orchard with fruit trees, grass, and rocks';
     const scene = {
       place(r, fig) { R = r; TONE.fill(0); if (fig && !shot) { shot = img; fig.append(img); } if (!lum && img.complete && img.naturalWidth) this.read(); else if (!lum) { img.onload = () => { this.read(); }; } this.seat(); },
       read() { const c = document.createElement('canvas'), W = Math.round(R.w / grain), H = Math.round(R.h / grain); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); const k = Math.max(W / img.naturalWidth, H / img.naturalHeight); x.drawImage(img, (W - img.naturalWidth * k) / 2, (H - img.naturalHeight * k) * .62, img.naturalWidth * k, img.naturalHeight * k); const d = x.getImageData(0, 0, W, H).data; lum = { W, H, v: new Float32Array(W * H) }; for (let i = 0; i < W * H; i++) lum.v[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255; this.look(look()); },
-      look(now) { // spend exactly the ink there is: find the exposure that uses all of it, then diffuse the error
-        const { W, H, v } = lum, want = (i) => (now === 'dark' ? v[i] : 1 - v[i]); let lo = .2, hi = 9;
-        for (let n = 0; n < 22; n++) { const g = (lo + hi) / 2; let s = 0; for (let i = 0; i < W * H; i++) s += Math.pow(want(i), g); if (s > N * .985) lo = g; else hi = g; }
-        const e = new Float32Array(W * H); for (let i = 0; i < W * H; i++) e[i] = Math.pow(want(i), hi);
-        const out = []; for (let y = 0; y < H; y++) { const dir = y & 1 ? -1 : 1; for (let n = 0; n < W; n++) { const x = dir > 0 ? n : W - 1 - n, i = y * W + x, on = e[i] > .5 ? 1 : 0, q = e[i] - on; if (on) out.push(x, y); const a = x + dir; if (a >= 0 && a < W) e[i + dir] += q * .4375; if (y + 1 < H) { e[i + W] += q * .3125; if (a >= 0 && a < W) e[i + W + dir] += q * .0625; const b = x - dir; if (b >= 0 && b < W) e[i + W - dir] += q * .1875; } } }
+      look(now) { // every spot is as dark as it is next to its surroundings. Then spend exactly the ink there is: find the exposure that uses all of it, and diffuse the error
+        const { W, H, v } = lum, near = (src) => { const r = Math.round(W / 15), b = [src, new Float32Array(W * H)]; for (let n = 0; n < 4; n++) { const [s, o] = b, L = n & 1 ? H : W, M = n & 1 ? W : H, a = n & 1 ? W : 1, c = n & 1 ? 1 : W; for (let m = 0; m < M; m++) { let k = 0, t = 0; for (let x = -r; x < L; x++) { if (x + r < L) { t += s[m * c + (x + r) * a]; k++; } if (x - r - 1 >= 0) { t -= s[m * c + (x - r - 1) * a]; k--; } if (x >= 0) o[m * c + x * a] = t / k; } } b[0] = o; b[1] = n ? s : new Float32Array(W * H); } return b[0]; };
+        const mean = near(v), off = near(v.map((x, i) => (x - mean[i]) ** 2)), u = v.map((x, i) => { const q = ease(clamp(.5 + ((x - mean[i]) / (Math.sqrt(off[i]) + .045)) * (now === 'dark' ? .2 : .32) + (mean[i] - .5) * .55)); return now === 'dark' ? q : 1 - q; }); let lo = .2, hi = 40;
+        for (let n = 0; n < 24; n++) { const g = (lo + hi) / 2; let s = 0; for (let i = 0; i < W * H; i++) s += Math.pow(u[i], g); if (s > N * .985) lo = g; else hi = g; }
+        const e = u.map((x) => Math.pow(x, hi)), thin = e.map((x) => (x < .3 ? 1 : 0)); pale = [];
+        const out = []; for (let y = 0; y < H; y++) { const dir = y & 1 ? -1 : 1; for (let n = 0; n < W; n++) { const x = dir > 0 ? n : W - 1 - n, i = y * W + x, on = e[i] > .5 ? 1 : 0, q = e[i] - on; if (on) { out.push(x, y); pale.push(thin[i]); } const a = x + dir; if (a >= 0 && a < W) e[i + dir] += q * .4375; if (y + 1 < H) { e[i + W] += q * .3125; if (a >= 0 && a < W) e[i + W + dir] += q * .0625; const b = x - dir; if (b >= 0 && b < W) e[i + W - dir] += q * .1875; } } }
         seats = out;
       },
       press() { to = to ? 0 : 1; if (to) { cx = f.x; cy = f.y; } },
@@ -168,7 +169,7 @@ export const scenes = {
         for (let i = 0; i < N; i++) {
           const j = Math.floor((i * m) / N); let x = (seats[j * 2] + .5) * grain, y = (seats[j * 2 + 1] + .5) * grain;
           if (rr > 20) { const dx = x - px, dy = y - py, d2 = dx * dx + dy * dy + .01, k = Math.sqrt(1 + (rr * Math.exp(-d2 / (rr * tight))) / d2); x = clamp(px + dx * k, -1.5, R.w + 1.5); y = clamp(py + dy * k, -1.5, R.h + 1.5); }
-          SX[i] = R.x + x; SY[i] = R.y + y;
+          SX[i] = R.x + x; SY[i] = R.y + y; TONE[i] = pale[j];
         }
         if (shot) shot.style.clipPath = `circle(${Math.sqrt(rr) * .985}px at ${px.toFixed(1)}px ${py.toFixed(1)}px)`;
       },

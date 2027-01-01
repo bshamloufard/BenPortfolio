@@ -60,7 +60,7 @@ function print() { // the whole page, once, whenever it has changed
   if (!gl) return; fresh = true; const W = root.clientWidth, H = Math.max(document.body.scrollHeight, innerHeight), T = Math.min(dpr, Math.sqrt(15e6 / (W * H)));
   const c = document.createElement('canvas'); c.width = Math.round(W * T); c.height = Math.round(H * T); const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
   const o = { left: -scrollX, top: -scrollY }; paintInk(g, $('main'), o, T);
-  for (const a of rows) { const r = a.el.getBoundingClientRect(), x = (r.left + scrollX) * T, y = Math.round((r.top + scrollY) * T); g.fillStyle = 'rgb(41,41,0)'; g.fillRect(x, y, r.width * T, T); if (!a.el.nextElementSibling) g.fillRect(x, Math.round((r.bottom + scrollY) * T), r.width * T, T); }
+  for (const a of rows) { const r = a.el.getBoundingClientRect(), x = (r.left + scrollX) * T, y = Math.round((r.top + scrollY) * T); g.fillStyle = 'rgb(41,41,0)'; g.fillRect(x, y, r.width * T, T); if (!a.el.nextElementSibling && (innerWidth < 960 || a.el.closest('section').matches(':last-of-type'))) g.fillRect(x, Math.round((r.bottom + scrollY) * T), r.width * T, T); }
   const i = picture.getBoundingClientRect(); photo = getComputedStyle(picture).visibility === 'hidden' ? [0, 0, 0, 0] : [i.left + scrollX, i.top + scrollY, i.right + scrollX, i.bottom + scrollY];
   page = { w: W, h: H }; upload(sheet, c);
 }

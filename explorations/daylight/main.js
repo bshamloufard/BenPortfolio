@@ -56,7 +56,7 @@ let area = { y: 0, w: 0, h: 0 }; const MARGIN = 90;
 function anchor() {
   const pad = Math.round(innerHeight * .3), w = root.clientWidth, h = innerHeight + pad * 2, top = scrollY, all = Math.max(document.body.scrollHeight, innerHeight);
   if (w === area.w && top >= area.y && top + innerHeight <= area.y + area.h) return;
-  const y = Math.max(0, Math.floor(Math.min(top - pad, all - 10) / 2) * 2), W = Math.ceil(w * Q), HH = Math.ceil(Math.min(h, all - y) * Q);
+  const y = Math.max(0, Math.floor(Math.min(top - pad, all - 10) * Q / 64) * 64) / Q, W = Math.ceil(w * Q), HH = Math.ceil(Math.min(h, all - y) * Q / 64) * 64; // the lamplight is blurred in blocks of up to 64 pixels, and those stay where they are on the page
   if (canvas.width !== W || canvas.height !== HH || !canvas.style.width) {
     canvas.width = W; canvas.height = HH; canvas.style.width = W / Q + 'px'; canvas.style.height = HH / Q + 'px';
     if (gl) {
@@ -141,6 +141,8 @@ function place() { // the day is as long as the page: the sun starts in the corn
   const S = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, back = S((scrollY - all + 130) / 120); // over the page at its beginning and its end, and out of the way of it in between: beside it, or on a phone outside the window
   if (big) { const out = S(scrollY / 110) * (all < 500 ? 1 : 1 - back); sun.hx = mix(m.right - 11, Math.min(m.right + 58, innerWidth - 34), out); sun.hy = mix(76, low, k); } else { const out = all > 260 ? S(scrollY / 110) * (1 - back) : 0; sun.hx = innerWidth + mix(-35, 150, out); sun.hy = mix(46, low, S(k)); }
   sun.Z = clamp(innerWidth * .44, 190, 640) * mix(1, .78, k * k); sun.over = (big ? 430 : 70) * (1 - k); // it stands a little higher in the sky than it looks
+  const open = gl && !big && pictures.find((p) => p.art.classList.contains('open')), top = open ? open.y - scrollY : 0, near = open ? S((innerHeight - top) / 160) * S((top + open.h) / 160) : 0; // a phone has no margin to go down in: there it comes to the picture that is open, and stands at its corner
+  sun.hx = mix(sun.hx, innerWidth - 12, near); sun.hy = mix(sun.hy, top + 4, near); sun.over = mix(sun.over, 30, near); if (!sun.held) sun.py -= (scrollY - (sun.was ?? scrollY)) * near; sun.was = scrollY; sun.near = near;
 }
 const ticker = clock((t, dt, last = true) => {
   let live = t < busyUntil; if (live) measure(); born += dt;
@@ -148,11 +150,11 @@ const ticker = clock((t, dt, last = true) => {
   const night = theme.now === 'dark' ? 1 : 0; if (sun.dusk !== night) { sun.dusk = still ? night : clamp(sun.dusk + Math.sign(night - sun.dusk) * dt / 1.7); live = true; }
   const rise = still || q.has('calm') ? 1 : ease(born / 1.7); if (rise < 1) live = true;
   place(); let tx = sun.hx, ty = sun.hy; if (sun.held) { tx = sun.held.x; ty = sun.held.y; }
-  if (!gl) { sun.held = null; tx = sun.hx; ty = sun.hy; } if (sun.held) sun.held.for = (sun.held.for || 0) + dt; const k = sun.held && sun.held.tight ? 1 : 1 - Math.exp(-dt * (sun.held ? 20 * clamp(sun.held.for / .2) ** 2 : 7)); sun.px += (tx - sun.px) * k; sun.py += (ty - sun.py) * k; if (Math.abs(tx - sun.px) + Math.abs(ty - sun.py) > .2) live = true;
+  if (!gl) { sun.held = null; tx = sun.hx; ty = sun.hy; } if (sun.held) sun.held.for = (sun.held.for || 0) + dt; const k = (still && !sun.held) || (sun.held && sun.held.tight) ? 1 : 1 - Math.exp(-dt * (sun.held ? 20 * clamp(sun.held.for / .2) ** 2 : 7)); sun.px += (tx - sun.px) * k; sun.py += (ty - sun.py) * k; if (Math.abs(tx - sun.px) + Math.abs(ty - sun.py) > .2) live = true;
   const down = clamp(sun.dusk * 2), moon = ease(sun.dusk * 2 - 1); sun.up += ((sun.held ? 0 : 1) - sun.up) * (1 - Math.exp(-dt * 8)); if (Math.abs((sun.held ? 0 : 1) - sun.up) > .01) live = true;
   sun.x = sun.px - (1 - rise) * (innerWidth * .9) + (sun.dusk < .5 ? -down * down * innerWidth * .12 : 0);
   sun.y = sun.py + (1 - rise) ** 2 * innerHeight * .8 + (sun.dusk < .5 ? down ** 1.6 * (innerHeight + 60 - sun.py) : -(1 - moon) * (sun.py + 60));
-  sun.z = sun.Z * mix(big ? .62 : .86, 1, sun.up) * mix(1, .26, sun.dusk < .5 ? down ** 2 : 0) * mix(.5, 1, rise); sun.low = mix(.38, .09, sun.dusk < .5 ? down ** 2 : 0); sun.wide = sun.Z * WIDE; sun.high = sun.over * sun.up * (sun.dusk < .5 ? 1 - down : 1);
+  sun.z = sun.Z * mix(big ? .62 : mix(.86, .58, sun.near), 1, sun.up) * mix(1, .26, sun.dusk < .5 ? down ** 2 : 0) * mix(.5, 1, rise); sun.low = mix(.38, .09, sun.dusk < .5 ? down ** 2 : 0); sun.wide = sun.Z * WIDE; sun.high = sun.over * sun.up * (sun.dusk < .5 ? 1 - down : 1);
   disc.style.transform = `translate(${sun.x}px,${sun.y}px)`; disc.classList.toggle('moon', sun.dusk >= .5);
   for (const b of blocks) { const d = b.to - b.up; b.up += d * (1 - Math.exp(-dt * 20)); if (Math.abs(d) > .03) live = true; else b.up = b.to; b.grow = still ? 1 : ease(born / .9); if (b.grow < 1) live = true; }
   for (const p of pictures) {
