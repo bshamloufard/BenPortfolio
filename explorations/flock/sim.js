@@ -27,8 +27,8 @@ vec2 seen(vec3 p){return (p.xy-uWorld.xy*.5)*lens(p.z)+uWorld.xy*.5;}
 
 export const FLY = HEAD + `
 uniform usampler2D uP,uV; uniform sampler2D uField,uMood,uPerch;
-uniform float uDt,uT,uSpeed,uRho,uTurn,uFold,uCalm,uNight; uniform int uPerches;
-uniform vec4 uHawk,uRule; uniform vec3 uHome,uRoom; uniform vec4 uBox[14]; uniform int uBoxes;
+uniform float uDt,uT,uSpeed,uRho,uTurn,uFold,uCalm,uNight,uClear; uniform vec2 uLag; uniform int uPerches;
+uniform vec4 uHawk,uRule; uniform vec3 uHome,uRoom; uniform vec4 uBox[14]; uniform int uBoxes,uNames;
 layout(location=0) out uvec4 oP; layout(location=1) out uvec4 oV;   // xyz + phase, velocity + fear
 void main(){
   ivec2 id=ivec2(gl_FragCoord.xy); vec4 P=rd(uP,id), V=rd(uV,id); vec3 p=P.xyz, v=V.xyz; float phase=P.w, fear=V.w;
@@ -47,7 +47,10 @@ void main(){
   d+=uRule.w*vec3(A*sin(k.z+s*2.)+C*cos(k.y-s),B*sin(k.x+s*1.3)+A*cos(k.z+s*2.),C*sin(k.y-s)+B*cos(k.x+s*1.3));
   vec3 h=(uHome-p)/uRoom; float far=dot(h,h); d+=h*uRule.z*(.3+far*far*3.);
   vec2 q=seen(p);                                                     // words are solid: fly around them
-  for(int i=0;i<uBoxes;i++){ vec2 c=clamp(q,uBox[i].xy,uBox[i].zw), o=q-c; float r=length(o); if(r<.5){o=vec2(0.,q.y-(uBox[i].y+uBox[i].w)*.5);r=.5;} d.xy+=normalize(o+1e-3)*5.*exp(-r*r/700.); }
+  vec2 soon=q+v.xy*lens(p.z)*.22;                                     // and they look ahead, so they turn in time
+  for(int i=0;i<uBoxes;i++){ vec2 c=(uBox[i].xy+uBox[i].zw)*.5, o=soon-c;
+    if(i<uNames){ vec2 e=soon-clamp(soon,uBox[i].xy,uBox[i].zw); float r=length(e); if(r<.5){e=vec2(.15*o.x,o.y);r=.5;} d.xy+=normalize(e+1e-3)*7.*exp(-r*r/(uClear*uClear)); }
+    else { vec2 h=((uBox[i].zw-uBox[i].xy)*.5+uClear)*1.22, e=o/h; float r=dot(e,e); d.xy+=normalize(e/h+1e-5)*8.*exp(-r*r); } }      // the small print is passed in a curve
   vec2 c=q-uHawk.xy; float r=length(c)+1e-3, w=uHawk.w*exp(-r*r/(uHawk.z*uHawk.z));   // a fast finger is a hawk
   fear=max(max(fear-uDt*1.1,0.),max(w,rho>.05?min(1.,m.z/rho*1.02)-.03:0.));          // and fear is contagious
   d+=vec3(c/r,(p.z-uWorld.z*.5)/uWorld.z*2.)*w*7.;
@@ -58,7 +61,7 @@ void main(){
       float rush=T.z>1.5?14.:3.2; vec3 want=to*rush; float cap=T.z>1.5?3200.:uSpeed*2.4; if(length(want)>cap) want*=cap/length(want);
       v=mix(v,want,1.-exp(-uDt*(T.z>1.5?26.:7.))); if(L<.7){ v=vec3(0.); p=vec3(T.xy,uWorld.z*.5); fear=0.; } } }
   // night: every firefly keeps its own time, and nudges its neighbours towards it
-  phase+=uDt*(2.1+1.1*r2); if(rho>.05){ vec2 z=m.xy/rho; phase+=uDt*5.*(z.y*cos(phase)-z.x*sin(phase)); }
+  phase+=uDt*(2.3+.9*r2); if(rho>.05){ vec2 z=m.xy/rho; float lag=phase+uLag.x; phase+=uDt*uLag.y*(z.y*cos(lag)-z.x*sin(lag)); }
   if(w>.25) phase=0.; phase=mod(phase,6.2831853);
   oP=floatBitsToUint(vec4(p+v*uDt,phase)); oV=floatBitsToUint(vec4(v,fear));
 }`;
@@ -66,7 +69,7 @@ void main(){
 export const DROP_V = HEAD + `
 uniform usampler2D uP,uV; uniform int uRow; out vec4 a,b;
 void main(){ ivec2 id=ivec2(gl_VertexID%uRow,gl_VertexID/uRow); vec4 P=rd(uP,id),V=rd(uV,id); a=vec4(V.xyz/64.,1.); b=vec4(cos(P.w),sin(P.w),max(V.w,0.),0.);
-  ivec3 c=clamp(ivec3(P.xyz/uWorld*vec3(uGrid)),ivec3(0),uGrid-1); gl_Position=vec4((vec2(slot(c))+.5)/vec2(uGrid.xy*uTiles)*2.-1.,0.,1.); if(V.w<0.) gl_Position=vec4(9.); gl_PointSize=1.; }`;
+  ivec3 c=clamp(ivec3(P.xyz/uWorld*vec3(uGrid)),ivec3(0),uGrid-1); gl_Position=vec4((vec2(slot(c))+.5)/vec2(uGrid.xy*uTiles)*2.-1.,0.,1.); if(V.w<0.) gl_Position=vec4(9.,9.,9.,1.); gl_PointSize=1.; }`;
 export const DROP_F = `#version 300 es
 precision highp float; in vec4 a,b; layout(location=0) out vec4 oa; layout(location=1) out vec4 ob; void main(){oa=a;ob=b;}`;
 
@@ -76,20 +79,21 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); ivec3 v=ivec3(q%uGrid.xy,(q.x/uGrid
   for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float k=float((2-abs(x))*(2-abs(y))*(2-abs(z)))/64.; ivec3 n=v+ivec3(x,y,z); oa+=at(uField,n)*k; ob+=at(uMood,n)*k; } }`;
 
 export const BIRD_V = HEAD + `
-uniform usampler2D uP,uV; uniform int uRow; uniform vec2 uRes; uniform float uDpr,uDot,uBird,uT,uNight; uniform vec3 uInk[4];
+uniform usampler2D uP,uV; uniform int uRow,uQuiets; uniform vec2 uRes; uniform float uDpr,uDot,uBird,uT,uNight; uniform vec3 uInk[4]; uniform vec4 uQuiet[6];
 flat out vec3 ink; flat out ivec2 px; flat out int pose; flat out float tilt;
 void main(){
   ivec2 id=ivec2(gl_VertexID%uRow,gl_VertexID/uRow); vec4 P=rd(uP,id),V=rd(uV,id); vec3 p=P.xyz; float r1=idf(id,1u),r2=idf(id,2u);
   float f=lens(p.z); vec2 s=seen(p); bool sits=dot(V.xyz,V.xyz)<1.;
-  float flash=smoothstep(.55,1.,cos(P.w)), glow=smoothstep(-.35,.6,cos(P.w-.75));
-  float u=uDot*pow(f,1.7)*(.8+.4*r1)*uDpr*mix(1.,.8+.9*flash,uNight);
+  float flash=smoothstep(.72,1.,cos(P.w)), glow=smoothstep(-.1,.75,cos(P.w-.7));
+  float u=uDot*pow(f,mix(1.7,1.25,uNight))*(.8+.4*r1)*uDpr*mix(1.,.75+.65*flash,uNight);
   int n=int(floor((f-1.08)*uBird*(.85+.3*r2)*uDpr+.5)); if(uNight>.5) n=0; if(sits) n=max(1,int(floor(uDpr*.95+.5)));
   bool dot_=n<2&&!sits; int side=dot_?max(1,int(floor(u+.5))):n*7; px=ivec2(dot_?0:n,side);
   float t=fract(uT*(4.+3.*r2)*(1.+max(V.w,0.))+r1*17.); bool glide=V.w<.1&&fract(uT*.21+r2*9.)<.3;
   pose=sits?3+int(r1*2.):glide?1:t<.3?0:t<.5?1:t<.8?2:1; tilt=clamp(V.x/160.,-1.,1.)*.4;
   vec2 q=floor(s*uDpr)+.5*float(side&1); if(sits) q=floor(s*uDpr)+vec2(.5*float(side&1),-1.5*float(n)+.5*float(side&1));
   vec2 r=uRes*uDpr; gl_Position=vec4(q.x/r.x*2.-1.,1.-q.y/r.y*2.,clamp((p.z/uWorld.z)*1.6-.8,-.99,.99),1.); gl_PointSize=float(side);
-  if(f<=0.||f>3.2||V.w<0.) gl_Position=vec4(9.);
+  if(f<=0.||f>3.2||V.w<0.) gl_Position=vec4(9.,9.,9.,1.);
+  for(int i=0;i<uQuiets;i++) if(length(max(max(uQuiet[i].xy-s,s-uQuiet[i].zw),0.))<3.+14.*r1*r1) gl_Position=vec4(9.,9.,9.,1.);   // nobody flies in front of the small print
   vec3 day=V.w>.22?uInk[3]:f>.93?uInk[0]:uInk[2];
   vec3 night=flash>.3?uInk[0]:glow>.55?uInk[1]:uInk[2]; ink=uNight>.5?night:sits?uInk[0]:day;
 }`;

@@ -7,9 +7,9 @@ html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 10
 body { font: 500 16px/24px Text, sans-serif; letter-spacing: -.01em; overflow: hidden; }
 .stage { position: relative; height: 100svh; min-height: 560px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
-h1 { position: absolute; left: 14px; top: 10px; font: 500 65px/.88 Name, serif; letter-spacing: -.035em; pointer-events: none; }
+h1 { position: absolute; left: 14px; top: 19px; font: 500 65px/.88 Name, serif; letter-spacing: -.035em; pointer-events: none; }
 h1 span { display: block; width: max-content; }
-.line { position: absolute; left: 16px; top: 136px; width: 17.5em; pointer-events: none; }
+.line { position: absolute; left: 16px; top: 146px; width: 17.5em; pointer-events: none; }
 nav { position: absolute; left: 16px; right: 16px; bottom: 16px; display: grid; grid-template-columns: 5fr 2fr; pointer-events: none; }
 ul { list-style: none; }
 a { display: block; color: inherit; text-decoration: none; width: max-content; pointer-events: auto; }
@@ -19,8 +19,8 @@ i { font-style: normal; color: var(--dim); margin-left: .3em; }
 a:focus-visible, .look:focus-visible { outline: 2px solid #1c43ff; outline-offset: 3px; }
 @media (min-width: 700px) {
   body { font-size: 17px; }
-  h1 { left: 28px; top: 20px; font-size: min(11vw, 190px); }
-  .line { left: 32px; top: calc(20px + min(11vw, 190px) * 1.76 + 22px); }
+  h1 { left: 28px; top: 34px; font-size: min(11vw, 190px); }
+  .line { left: 32px; top: calc(34px + min(11vw, 190px) * 1.76 + 20px); }
   nav { left: 32px; right: auto; bottom: 30px; width: 24em; }
   .look { right: 20px; top: 16px; }
 }

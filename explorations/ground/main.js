@@ -42,6 +42,7 @@ function fit() {
     boxes.push([b.left - r.left, b.top - r.top + b.height * big, b.right - r.left, b.bottom - r.top - b.height * big * .8]);
   }
   if (!wide) { const t = boxes.find((_, i) => i === 0); t[1] = -40; t[2] = W; }
+  for (const b of boxes) { if (b[0] < 48) b[0] = -400; if (b[1] < 24) b[1] = -400; if (b[2] > W - 24) b[2] = W + 400; if (b[3] > H - 48) b[3] = H + 400; }   // open sea past the edges
   gl.useProgram(pSeed.p); const u = pSeed.u;
   gl.uniform4fv(u.uBox, boxes.slice(0, 16).flat()); gl.uniform1i(u.uBoxes, Math.min(16, boxes.length));
   gl.uniform1f(u.uSeed, num('seed', 11.7)); gl.uniform1f(u.uCell, cell); gl.uniform2f(u.uSize, w, h); gl.uniform1f(u.uBig, num('big', wide ? 1.5 : 1));
@@ -70,7 +71,7 @@ function sim(n) {
   for (let i = 0; i < n; i++) { bind(gl, 0, state.read.tex, u.uState); draw(gl, state.write.fbo, w, h); state.swap(); }
   age += n;
 }
-let sea = 1, rested = 0; const sun = [-.7, .72, 1.05], aim = [-.7, .72, 1.05];
+let sea = 1, rested = 0, owed = 0; const sun = [-.7, .72, 1.05], aim = [-.7, .72, 1.05];
 function show() {
   const u = pShow.u; gl.useProgram(pShow.p); bind(gl, 0, state.read.tex, u.uState);
   gl.uniform2f(u.uSize, w, h); gl.uniform3fv(u.uPal, INK[theme.now].map((c, i) => pal[i] || c).flatMap(hex)); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
@@ -87,13 +88,13 @@ time = clock((t, dt, last = true) => {
   const dawn = Math.max(0, 1 - t / 2.8) ** 2, turn = .8 - 1.5 * dawn;                     // and the morning goes by
   if (dawn > 0) { aim[0] = -Math.cos(turn); aim[1] = Math.sin(turn); aim[2] = 1.05 - .5 * dawn; }
   let drift = 0; for (let i = 0; i < 3; i++) { const d = (aim[i] - sun[i]) * (1 - Math.exp(-dt * 14)); sun[i] += d; drift += Math.abs(d); }
-  sim(t < 2.6 ? num('fast', 9) : 4); if (last) show();
+  owed = Math.min(12, owed + dt * 60 * (t < 2.6 ? num('fast', 9) : 4)); const n = Math.floor(owed + 1e-3); owed -= n; sim(n); if (last) show();   // as many years per second on every display
   rested = hand.lift < .01 && drift < 1e-4 ? rested + dt : 0; return t < 14 || rested < 9;   // the land has found its shape: stop
 });
 document.fonts.ready.then(async () => {
   await Promise.all([document.fonts.load('500 40px Name'), document.fonts.load('500 17px Text')]);
   fit();
-  if (still) { sea = 0; sim(num('age', 700)); show(); } else if (!time.manual) time.wake();
+  if (still) { sea = 0; for (let left = num('age', 700); left > 0; left -= 50) { sim(Math.min(50, left)); if (!time.manual) await new Promise(requestAnimationFrame); } show(); } else if (!time.manual) time.wake();
   root.dataset.ready = '1';
 });
 let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { if (Math.abs(stage.clientWidth - W) > 1 || Math.abs(stage.clientHeight - H) > 120) { fit(); sim(600); show(); time.wake(); } }, 120); });

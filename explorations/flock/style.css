@@ -1,6 +1,6 @@
 @font-face { font-family: Host; src: url(../fonts/host-grotesk-500.woff2) format('woff2'); font-weight: 500; font-display: block; }
 @font-face { font-family: Host; src: url(../fonts/host-grotesk-600.woff2) format('woff2'); font-weight: 600; font-display: block; }
-:root { --paper: #e8e8e2; --ink: #0f0f0e; --dim: #0f0f0e9c; color-scheme: light; }
+:root { --paper: #ffb52b; --ink: #0f0f0e; --dim: #0f0f0ea8; color-scheme: light; }
 :root[data-look='dark'] { --paper: #07080b; --ink: #f3efe3; --dim: #f3efe394; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }

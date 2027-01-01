@@ -5,9 +5,9 @@ precision highp float;
 // it is far away or seen at an angle, and cut by whatever letter stands in the way. Nobody draws the shadow or
 // its soft edge, and nobody picks a dot size. At night the letters are holes, and the same lamps shine through.
 uniform vec2 uRes, uGain, uTurn;              // dot gain and screen angle of each lamp
-uniform float uDpr, uPitch, uPlate, uMaskScale, uFall, uNight, uSoft, uLeak;
+uniform float uDpr, uPitch, uPlate, uMaskScale, uFall, uNight, uLeak;
 uniform sampler2D uMask;
-uniform vec4 uLamp[2], uBox[8]; uniform int uBoxes;
+uniform vec4 uLamp[2], uBox[8]; uniform vec2 uHush[8]; uniform int uBoxes;
 uniform vec3 uPal[4];
 out vec4 o;
 
@@ -20,10 +20,10 @@ float seen(vec4 L, float gain, float turn, vec2 p) {
   float cs = cos(turn), sn = sin(turn); mat2 R = mat2(cs, -sn, sn, cs);
   vec2 b = floor(R * p / uPitch - .5); float l = 0.;
   for (int j = 0; j < 4; j++) {
-    vec2 c = ((b + vec2(j & 1, j >> 1) + .5) * uPitch) * R, d = c - L.xy;
+    vec2 c = ((b + vec2(j & 1, j >> 1) + .5) * uPitch) * R, d = c - .5 * (uLamp[0].xy + uLamp[1].xy);
     float cos2 = L.z * L.z / (dot(d, d) + L.z * L.z), r = uPitch * gain * pow(cos2, uFall);
-    float q = 1e4; for (int i = 0; i < uBoxes; i++) { vec2 e = max(max(uBox[i].xy - c, c - uBox[i].zw), 0.); q = min(q, length(e)); }
-    float clear = 1. - smoothstep(0., uSoft, q);                             // nothing may touch the small print
+    float q = 0.; for (int i = 0; i < uBoxes; i++) { vec2 e = max(max(uBox[i].xy - c, c - uBox[i].zw), 0.); q += uHush[i].x * exp(-max(length(e) - 6., 0.) / uHush[i].y); }
+    float clear = min(q, 1.);                                                 // the field thins out towards the small print
     r = mix(r, uNight > .5 ? 0. : uPitch * .9, clear); if (r < .05) continue;
     vec2 u = (p - c) / r; float aa = 1. / (uDpr * r), disc = clamp((1. - length(u)) / aa + .5, 0., 1.);
     if (disc <= 0.) continue;
@@ -37,5 +37,6 @@ float seen(vec4 L, float gain, float turn, vec2 p) {
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
   float a = seen(uLamp[0], uGain.x, uTurn.x, p), b = seen(uLamp[1], uGain.y, uTurn.y, p);
-  o = vec4(mix(mix(uPal[0], uPal[1], a), mix(uPal[2], uPal[3], a), b), 1.);
+  float both = min(a, b), any_ = max(a, b);                                   // overprint by coverage: where the dots agree, nothing but ink and paper
+  o = vec4(uPal[0] * (1. - any_) + uPal[1] * (a - both) + uPal[2] * (b - both) + uPal[3] * both, 1.);
 }

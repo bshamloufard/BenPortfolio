@@ -20,9 +20,11 @@ gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_h
 const pFly = program(gl, S.FLY, undefined, 'fly'), pDrop = program(gl, S.DROP_F, S.DROP_V, 'drop'), pBlur = program(gl, S.BLUR, undefined, 'blur'), pBird = program(gl, S.BIRD_F, S.BIRD_V, 'bird');
 
 const INK = {
-  light: { paper: '#e8e8e2', ink: ['#0f0f0e', '#ff4a12', '#1c43ff', '#ff4a12'] },
+  light: { paper: '#ffb52b', ink: ['#0f0f0e', '#0f0f0e', '#d4580a', '#fff8e4'] },       // dusk: near, perched, far, frightened
   dark: { paper: '#07080b', ink: ['#fff3d0', '#ffa51c', '#2a47d8', '#ff4a12'] },
 };
+const pal = (q.get('pal') || '').split(',').filter(Boolean).map((c) => '#' + c);
+if (pal.length) { const l = INK[theme.now]; l.paper = pal[0]; l.ink = l.ink.map((c, i) => pal[i + 1] || c); root.style.setProperty('--paper', pal[0]); if (pal[5]) root.style.setProperty('--ink', pal[5]); }
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // ---------------------------------------------------------------- memory
@@ -43,7 +45,7 @@ function layers(w, h, internal, format, type, data = []) {
   return { fbo, tex, w, h, free() { tex.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(fbo); } };
 }
 
-let W, H, D, dpr, wide, row, N, grid, now, next, near, soft, perch, perches, boxes = [];
+let W, H, D, dpr, wide, row, N, grid, now, next, near, soft, perch, perches, boxes = [], quiet = [];
 const tiles = [4, 4];
 
 // Small seeded random numbers, so every take-off can be recorded twice.
@@ -51,19 +53,16 @@ const dice = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79
 
 function fit() {
   const r = stage.getBoundingClientRect();
-  W = r.width; H = r.height; wide = W >= 700; D = Math.min(W, H) * num('deep', wide ? .8 : 1.1); dpr = Math.min(devicePixelRatio, 3);
+  W = r.width; H = r.height; wide = W >= 700; D = Math.min(W, H) * num('deep', wide ? .55 : 1.1); dpr = Math.min(devicePixelRatio, 3);
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  row = num('row', wide ? 320 : 192); N = row * row;
+  row = num('row', wide ? 384 : 192); N = row * row;
   const c = num('grid', wide ? 22 : 15);
   grid = [Math.ceil(W / c), Math.ceil(H / c), 16];
   [now, next, near, soft].forEach((t) => t?.free());
 
-  boxes = [];
-  const range = document.createRange();
-  for (const el of stage.querySelectorAll('h1 span, .line, nav ul')) {
-    range.selectNodeContents(el);
-    for (const b of [range.getBoundingClientRect()]) boxes.push([b.left - r.left - 4, b.top - r.top, b.right - r.left + 4, b.bottom - r.top]);
-  }
+  const range = document.createRange(), around = (el) => { range.selectNodeContents(el); const b = range.getBoundingClientRect(); return [b.left - r.left - 4, b.top - r.top, b.right - r.left + 4, b.bottom - r.top]; };
+  quiet = [...stage.querySelectorAll('.line, nav ul, .look')].map(around);
+  const [ben, sham] = [...stage.querySelectorAll('h1 span')].map(around); boxes = [sham, ben, ...quiet];
 
   // Every bird starts inside the name; a few start on top of it.
   const mask = Object.assign(document.createElement('canvas'), { width: Math.ceil(W), height: Math.ceil(H) });
@@ -140,19 +139,19 @@ function sim(t, dt) {
   gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uT, t + num('from', 0)); gl.uniform1f(u.uCalm, mood.calm); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
   const size = Math.min(W, H), L = mood.lure, mix = (a, b) => a + (b - a) * L;
   gl.uniform4f(u.uHawk, mood.hx, mood.hy, num('reach', wide ? 130 : 84), mood.hawk);
-  gl.uniform4f(u.uRule, num('align', 1.6), num('press', 1.4), num('home', 1) * mix(1, 2.6), num('air', .9) * mix(1, .45));
-  gl.uniform1f(u.uSpeed, num('speed', wide ? 190 : 130)); gl.uniform1f(u.uRho, num('rho', wide ? 7 : 5)); gl.uniform1f(u.uTurn, num('turn', 2.2)); gl.uniform1f(u.uFold, num('fold', wide ? 1.1 : 1.3));
-  const cx = W * num('cx', wide ? .58 : .52), cy = H * num('cy', wide ? .36 : .38);
+  gl.uniform4f(u.uRule, num('align', 1.6), num('press', 1.4), num('home', 1) * mix(1, 2.6), num('air', wide ? 1.3 : .9) * mix(1, .45));
+  gl.uniform1f(u.uSpeed, num('speed', wide ? 190 : 130)); gl.uniform1f(u.uRho, num('rho', wide ? 4 : 5)); gl.uniform1f(u.uTurn, num('turn', 2.2)); gl.uniform1f(u.uClear, num('clear', wide ? 44 : 27)); gl.uniform2f(u.uLag, num('lag', 1.15), num('pull', 9)); gl.uniform1f(u.uFold, num('fold', wide ? 1.6 : 1.3));
+  const cx = W * num('cx', wide ? .52 : .52), cy = H * num('cy', wide ? .36 : .38);
   gl.uniform3f(u.uHome, mix(cx + W * .1 * Math.sin(t * .5), hand.x), mix(cy + H * .05 * Math.sin(t * .37 + 1), hand.y), D * .5);
-  gl.uniform3f(u.uRoom, mix(W * num('rx', wide ? .46 : .5), size * .2), mix(H * num('ry', wide ? .25 : .27), size * .2), D * mix(.45, .22));
-  gl.uniform4fv(u.uBox, boxes.slice(0, 14).flat()); gl.uniform1i(u.uBoxes, Math.min(14, boxes.length));
+  gl.uniform3f(u.uRoom, mix(W * num('rx', wide ? .75 : .5), size * .2), mix(H * num('ry', wide ? .3 : .27), size * .2), D * mix(.45, .22));
+  gl.uniform4fv(u.uBox, boxes.slice(0, 14).flat()); gl.uniform1i(u.uBoxes, Math.min(14, boxes.length)); gl.uniform1i(u.uNames, 1);
   draw(gl, next.fbo, row, row); [now, next] = [next, now];
 }
 function show() {
   const look = INK[theme.now]; common(pBird); const u = pBird.u;
   bind(gl, 0, now.tex[0], u.uP); bind(gl, 1, now.tex[1], u.uV); gl.uniform1i(u.uRow, row);
   gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uDot, num('dot', wide ? 1.25 : 1.15)); gl.uniform1f(u.uBird, num('bird', wide ? 3.4 : 3.2)); gl.uniform1f(u.uT, time.t); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
-  gl.uniform3fv(u.uInk, look.ink.flatMap(hex));
+  gl.uniform3fv(u.uInk, look.ink.flatMap(hex)); gl.uniform4fv(u.uQuiet, quiet.slice(0, 6).flat()); gl.uniform1i(u.uQuiets, Math.min(6, quiet.length));
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(...hex(look.paper), 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.DEPTH_TEST);
 }

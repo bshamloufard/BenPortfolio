@@ -47,10 +47,10 @@ function fit() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-  boxes = [...stage.querySelectorAll('.line, nav ul, .look svg')].map((e) => { const b = e.getBoundingClientRect(); return [b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]; });
+  boxes = ['.line', 'nav ul', '.look svg', 'h1 span'].flatMap((s) => [...stage.querySelectorAll(s)]).map((e) => { const b = e.getBoundingClientRect(), t = e.matches('h1 span') ? b.height * .12 : 0; return [b.left - r.left, b.top - r.top + t, b.right - r.left, b.bottom - r.top - t]; });
   // Say where the shadow should fall and how big it should be; the lamps follow from that.
   const w = ben.getBoundingClientRect(), x = [w.left - r.left + w.width / 2, w.top - r.top + w.height / 2];
-  const M = num('m', wide ? 4.75 : 3.35), fall = wide ? [num('sx', .665) * W, num('sy', .67) * H] : [num('sx', .5) * W, num('sy', .53) * H], gap = num('gap', wide ? .1 : .2) * W, drop = num('drop', wide ? .05 : .035) * H;
+  const M = num('m', wide ? 4.4 : 3.35), fall = wide ? [num('sx', .66) * W, num('sy', .655) * H] : [num('sx', .5) * W, num('sy', .53) * H], gap = num('gap', wide ? .1 : .2) * W, drop = num('drop', wide ? .05 : .035) * H;
   const Z = num('z', wide ? 900 : 420) * (wide ? H / 860 : 1); plate = Z * (1 - 1 / M); mag = M;
   lamps.forEach((l, i) => {
     const k = i ? 1 : -1, S = [fall[0] + gap * k * .5, fall[1] + drop * k * .5];
@@ -92,11 +92,11 @@ function nudge(x, y) { lean[0] = x; lean[1] = y; time.wake(); }
 function show() {
   const u = main.u, [a, b] = lamps; gl.useProgram(main.p); bind(gl, 0, mask, u.uMask);
   gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uMaskScale, maskScale); gl.uniform1f(u.uPitch, num('pitch', wide ? 7.5 : 6.4)); gl.uniform1f(u.uPlate, plate); gl.uniform1f(u.uLeak, num('leak', .3));
-  gl.uniform1f(u.uFall, num('fall', .5)); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0); gl.uniform1f(u.uSoft, num('soft', wide ? 60 : 44));
+  gl.uniform1f(u.uFall, num('fall', .5)); gl.uniform1f(u.uNight, theme.now === 'dark' ? 1 : 0);
   const dx = -lean[2] * W * .012, dy = -lean[3] * H * .012;
   gl.uniform4fv(u.uLamp, [a.at[0] + dx, a.at[1] + dy, a.z, a.r * a.on + .01, b.at[0] + dx * 1.7, b.at[1] + dy * 1.7, b.z, b.r * b.on + .01]);
   gl.uniform2f(u.uGain, num('g0', .8) * a.on, num('g1', .8) * b.on); gl.uniform2f(u.uTurn, num('a0', 45) * Math.PI / 180, num('a1', 45) * Math.PI / 180);
-  gl.uniform4fv(u.uBox, boxes.flat()); gl.uniform1i(u.uBoxes, boxes.length);
+  gl.uniform4fv(u.uBox, boxes.flat()); gl.uniform2fv(u.uHush, boxes.flatMap((_, i) => (i < 3 ? [1, num('soft', wide ? 60 : 36)] : i < 4 ? [1, wide ? 9 : 22] : [theme.now === 'dark' ? .8 : .7, wide ? 22 : 14]))); gl.uniform1i(u.uBoxes, boxes.length);
   gl.uniform3fv(u.uPal, INK[theme.now].map((c, i) => pal[i] || c).flatMap(hex)); draw(gl, null, canvas.width, canvas.height);
 }
 time = clock((t, dt, last = true) => {
