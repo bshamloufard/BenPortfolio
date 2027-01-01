@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Period</title>
+<meta name="claude:search" content="Private design exploration for a résumé site: the period after the name is thousands of pixels packed into one dot">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<!-- css -->
+</head>
+<body>
+<main>
+  <header>
+    <h1><span class="end" data-stop="home">Ben Shamloufard<i></i></span></h1>
+    <nav aria-label="Links">
+      <a class="end" data-icon="resume" href="https://b3n.ai/resume.pdf" target="_blank" rel="noopener">Résumé<i></i></a>
+      <a class="end" data-icon="github" href="https://github.com/bshamloufard" target="_blank" rel="noopener">GitHub<i></i></a>
+      <a class="end" data-icon="linkedin" href="https://www.linkedin.com/in/benshamloufard/" target="_blank" rel="noopener">LinkedIn<i></i></a>
+      <a class="end" data-icon="email" href="mailto:bshamloufard@berkeley.edu">Email<i></i></a>
+    </nav>
+    <p>I build the platforms and infrastructure behind AI agents.</p>
+    <p>I’m studying EECS at UC Berkeley. Previously built agent infrastructure and scaled distributed systems at <a href="#valkai">Valkai</a>, after summers at <a href="#ramp">Ramp</a> and <a href="#amazon">Amazon</a>.</p>
+    <p>It started with making games. I’ve been building ever since.</p>
+  </header>
+
+  <section aria-labelledby="work">
+    <h2 id="work">Work</h2>
+    <div class="rows">
+      <article id="valkai">
+        <button aria-expanded="false"><span class="name end" data-stop><u>Valkai</u><i></i></span><span class="role">Member of Technical Staff, Internship</span><span class="when">Aug – Nov 2026</span></button>
+        <div class="more"><div>
+          <figure data-scene="memory"></figure><p class="cap">Everyone’s memory, tidied up overnight.</p>
+          <ul>
+            <li>Cut time-to-first-token for sandboxed agents by 30%+ through skill caching and runtime optimizations on Daytona.</li>
+            <li>Engineered per-user agent memory for 100+ users with tool-driven writes and nightly Celery dreaming jobs.</li>
+            <li>Built a pipeline generating 1K+ synthetic queries for end-to-end vector search evaluations, replacing hand-curated sets.</li>
+            <li>Moved production secrets from 1Password to AWS Secrets Manager and Azure Key Vault, automatically synced via ESO.</li>
+          </ul>
+        </div></div>
+      </article>
+      <article id="ramp">
+        <button aria-expanded="false"><span class="name end" data-stop><u>Ramp</u><i></i></span><span class="role">Software Engineering Internship</span><span class="when">May – Aug 2026</span></button>
+        <div class="more"><div>
+          <figure data-scene="merchants"></figure><p class="cap">Merchants finding their centroid. Lend a finger.</p>
+          <ul>
+            <li>Built 1M+ merchant centroids and 6M+ mini-centroids in turbopuffer, synced by Temporal cron jobs to classify receipts.</li>
+            <li>Built multi-GPU infrastructure on reserved AWS capacity to serve embedding models and run ML training jobs via Prefect.</li>
+            <li>Built daily Temporal ingestion of 5K+ document sections into turbopuffer, powering hybrid RRF search for Ramp agents.</li>
+            <li>Migrated support.ramp.com from Cloudflare Pages to Ramp’s internal backend, unifying hosting and deployments.</li>
+          </ul>
+        </div></div>
+      </article>
+      <article id="amazon">
+        <button aria-expanded="false"><span class="name end" data-stop><u>Amazon</u><i></i></span><span class="role">Software Engineering Internship</span><span class="when">May – Aug 2025</span></button>
+        <div class="more"><div>
+          <figure data-scene="traces"></figure><p class="cap">Queries, by how long they took.</p>
+          <ul>
+            <li>Built RAG and agent tracing APIs to track over 1 million queries, including latency, cost, and token usage.</li>
+            <li>Created PRISM to summarize model performance across 10,000+ datapoints using clustering and NLP.</li>
+            <li>Built a React evaluator for 500+ live LLM sessions, reducing evaluation and debug time by over 40%.</li>
+          </ul>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="research">
+    <h2 id="research">Research</h2>
+    <div class="rows">
+      <article id="bair">
+        <button aria-expanded="false"><span class="name end" data-stop><u>Berkeley AI Research</u><i></i></span><span class="role">Undergraduate Researcher</span><span class="when">2025 – present</span></button>
+        <div class="more"><div>
+          <figure data-scene="orchard"></figure><p class="cap">A generated orchard. Look under the ink.</p>
+          <ul>
+            <li>Generated 500+ high-resolution room images and 360° street-view frames.</li>
+            <li>Created two environments with procedurally randomized lighting and materials to diversify the dataset.</li>
+          </ul>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="projects">
+    <h2 id="projects">Projects</h2>
+    <div class="rows">
+      <article id="games">
+        <button aria-expanded="false"><span class="name end" data-stop><u>Roblox</u><i></i></span><span class="role">Creator</span><span class="when">2015 – present</span></button>
+        <div class="more"><div>
+          <figure data-scene="blocks"></figure><p class="cap">Build something.</p>
+          <ul>
+            <li>Led Roblox game design teams whose games drew more than 2 million visits.</li>
+            <li>Created digital art and targeted ads reaching 250,000+ impressions.</li>
+          </ul>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <p><a class="end" data-stop="last" href="mailto:bshamloufard@berkeley.edu">Always happy to talk about what you’re building<i></i></a></p>
+    <button class="look" type="button" aria-label="Switch between day and night"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z"/></svg></button>
+  </footer>
+</main>
+<div class="sky" aria-hidden="true"><div class="lamp"></div><canvas></canvas></div>
+<!-- js -->
+</body>
+</html>

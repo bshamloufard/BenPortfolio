@@ -1,0 +1,83 @@
+@font-face { font-family: "Serif Display"; src: url(../fonts/source-serif-display-400.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Serif Text"; src: url(../fonts/source-serif-text-400.woff2) format("woff2"); font-display: block; }
+
+:root {
+  --paper: #fcfcfb; --ink: #1a1c20; --soft: #6e7279; --dot: #1c43ff; --hair: #d3d5d8; --pad: 24px; --d: 6.5px;
+  color-scheme: light;
+}
+:root[data-look="dark"] { --paper: #111214; --ink: #eceae5; --soft: #a6a9ae; --dot: #ffb21c; --hair: #3a3c40; color-scheme: dark; }
+
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body {
+  position: relative; background: var(--paper); color: var(--ink);
+  font: 400 17px/27px "Serif Text", Georgia, serif; font-feature-settings: "kern", "liga";
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: hidden;
+}
+a, button { color: inherit; font: inherit; text-decoration: none; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
+
+main { position: relative; z-index: 1; max-width: 664px; margin: 0 auto; padding: 74px 0 60px; }
+@media (max-width: 720px) { main { margin: 0 var(--pad); } }
+
+h1 { font: 400 40px/46px "Serif Display", Georgia, serif; letter-spacing: -.021em; margin-left: -1.5px; }
+nav { display: flex; gap: 22px; margin: 13px 0 30px; }
+nav a { color: var(--soft); transition: color .16s; padding: 8px 0; }
+p + p { margin-top: 14px; }
+header p a, .name u { text-decoration: none; box-shadow: 0 1px 0 var(--hair); transition: box-shadow .16s; }
+
+/* one period on the page: every word that can hold it ends in an empty <i>, sitting on the baseline */
+.end { position: relative; white-space: nowrap; }
+.end i { position: relative; display: inline-block; width: 0; height: 0; }
+.end i::after { content: ""; position: absolute; left: calc(var(--d) * .32); bottom: 0; width: var(--d); height: var(--d); border-radius: 50%; background: var(--dot); opacity: 0; }
+.end.on i::after { opacity: 1; }
+
+section { position: relative; margin-top: 44px; }
+h2 { font: inherit; color: var(--soft); margin-bottom: 6px; }
+article button { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; width: 100%; padding: 9px 0 10px; }
+.role { grid-column: 1 / -1; color: var(--soft); transition: color .16s; }
+.when { grid-column: 2; grid-row: 1; color: var(--soft); font-variant-numeric: tabular-nums; transition: color .16s; }
+.more { height: 0; overflow: hidden; visibility: hidden; }
+.more > div { padding: 12px 0 26px; }
+figure { position: relative; height: 236px; margin-bottom: 12px; cursor: default; }
+figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; clip-path: circle(0); }
+.cap { color: var(--soft); margin-bottom: 18px; }
+ul { list-style: none; padding: 0; }
+li + li { margin-top: 10px; }
+
+footer { display: flex; justify-content: space-between; align-items: baseline; margin-top: 84px; }
+.look { width: 44px; height: 44px; margin: -14px -14px 0 0; display: grid; place-items: center; color: var(--soft); flex: none; }
+.look circle { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.look path { fill: currentColor; }
+
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+/* at night the letters are dim until the light comes near them */
+.lamp { display: none; position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; will-change: transform; background: radial-gradient(circle closest-side, #11121400 0, #11121400 2%, #11121440 15%, #11121440 100%); box-shadow: 0 0 0 40px #11121440; }
+[data-look="dark"] .lamp { display: block; }
+.sky canvas { position: absolute; left: 0; top: 0; display: block; }
+
+:focus-visible { outline: 1.5px solid var(--dot); outline-offset: 5px; border-radius: 2px; }
+@media (hover: hover) {
+  nav a:hover, article button:hover .role, article button:hover .when { color: var(--ink); }
+  header p a:hover, article button:hover u { box-shadow: 0 1px 0 var(--soft); }
+}
+
+@media (min-width: 960px) {
+  :root { --d: 7px; }
+  body { font-size: 18px; line-height: 29px; }
+  main { padding-top: 118px; }
+  h1 { font-size: 47px; line-height: 54px; }
+  nav { gap: 28px; margin: 12px 0 36px; }
+  section { margin-top: 46px; }
+  h2 { position: absolute; right: calc(100% + 56px); top: 11px; margin: 0; }
+  section { margin-top: 58px; }
+  section + section { margin-top: 16px; }
+  article button { grid-template-columns: 188px 1fr auto; padding: 11px 0; }
+  .role { grid-column: 2; }
+  .when { grid-column: 3; }
+  .more > div { padding: 14px 0 34px; }
+  figure { height: 270px; margin-bottom: 14px; }
+  .cap { margin-bottom: 24px; }
+  footer { margin-top: 110px; }
+}
+.grip { position: absolute; left: 100%; bottom: -12px; width: 44px; height: 44px; margin-left: -16px; cursor: grab; touch-action: none; }
+.grip:active { cursor: grabbing; }
