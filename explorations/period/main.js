@@ -4,6 +4,7 @@
 import { program, themeState, clock } from '../kit/gl.js';
 import { icon } from './icons.js';
 import { scenes } from './scenes.js';
+import noise from '../daylight/noise.js';
 
 const q = new URLSearchParams(location.search);
 const root = document.documentElement;
@@ -36,10 +37,20 @@ const sky = $('.sky'), canvas = $('canvas', sky);
 const ends = $$('.end').map((el) => ({ el, mark: $('i', el), stop: 'stop' in el.dataset, icon: el.dataset.icon, art: el.closest('article'), x: 0, y: 0 }));
 const home = ends[0], stops = ends.filter((e) => e.stop);
 const arts = $$('article').map((el) => ({ el, btn: $('button', el), more: $('.more', el), inner: $('.more > div', el), fig: $('figure', el), h: 0, v: 0, to: 0, end: ends.find((e) => e.art === el && e.stop) }));
-let D = 6.5;
+let D = 6.5, pool = 0;
+// What the dot does to the page it sits on. By day it is wet, and the paper around it drinks a little. By night it is a lamp
+const grain = Uint8Array.from(atob(noise), (c) => c.charCodeAt(0));
+function soak() {
+  const night = theme.now === 'dark', c = Math.min(PX, Math.round(dpr)) / dpr, far = night ? (small ? 74 : 96) : small ? 15 : 18, n = Math.ceil(far / c) * 2, d0 = parseFloat(getComputedStyle(root).getPropertyValue('--d')) / 2, e = document.createElement('canvas'); e.width = e.height = n; const g = e.getContext('2d');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const r = Math.hypot(x + .5 - n / 2, y + .5 - n / 2) * c, t = (grain[(y & 127) * 128 + (x & 127)] + .5) / 256, k = clamp(1 - r / far), d = night ? .5 * k ** 3.2 + .32 * Math.exp(-(r - d0) / 5) : .8 * Math.exp(-Math.max(0, r - d0) / 3.6) * Math.min(1, k * 4);
+    if (t < d) { g.fillStyle = INK[theme.now][night ? (t < d * d * .5 ? 1 : t < d * .55 ? 2 : 4) : t < d * .5 ? 1 : 2]; g.fillRect(x, y, 1, 1); }
+  }
+  pool = n * c; root.style.setProperty('--pool', `url(${e.toDataURL()})`); root.style.setProperty('--pool-size', pool + 'px');
+}
 function measure() {
   D = parseFloat(getComputedStyle(root).getPropertyValue('--d'));
-  for (const e of ends) { const r = e.mark.getBoundingClientRect(); e.x = r.left + scrollX + D * .82; e.y = r.bottom + scrollY - D / 2; }
+  for (const e of ends) { const r = e.mark.getBoundingClientRect(), snap = (v) => (Math.round(v * dpr) / dpr - v).toFixed(3) + 'px'; e.x = r.left + scrollX + D * .82; e.y = r.bottom + scrollY - D / 2; e.mark.style.setProperty('--sx', snap(e.x - pool / 2)); e.mark.style.setProperty('--sy', snap(e.y - pool / 2)); }
 }
 
 let here = home, cx = 0, cy = 0, vx = 0, vy = 0;
@@ -107,11 +118,13 @@ function toggle(art, want = open !== art) {
 
 // ---- writing with it -----------------------------------------------------------------------------------
 let pen = null;
-const PWX = small ? 4.6 : 5.4;
-function penMove(x, y) {
-  const p = pen.pts, n = p.length, d = Math.hypot(x - p[n - 4], y - p[n - 3]);
-  pen.x = x; pen.y = y;
-  if (d > 1.5) { const fast = clamp(d / 26), w = PWX * (1.12 - .5 * fast); p.push(x, y, p[n - 2] + d, p[n - 1] + (w - p[n - 1]) * .3); }
+// The ink leaves the dot grain by grain: a slow hand leaves a fat line, a quick one leaves a thin line that breaks up into dots, and
+// the dot gets smaller. What is left of it runs back along the line afterwards and picks everything up again
+const PWX = small ? 3.7 : 4.8, FULL = (2.1 * PWX) / (PX / dpr) ** 2; // grains to a pixel of line
+function penMove(x, y, at = pen.at + 1000 / 60) {
+  const p = pen.pts, n = p.length, d = Math.hypot(x - p[n - 4], y - p[n - 3]); pen.x = x; pen.y = y; if (d < 1.5) return;
+  const v = d / clamp(at - pen.at, 2, 50); pen.at = at; pen.fast += (clamp((v - .12) / 1.5) - pen.fast) * (1 - Math.exp(-d / 26)); const f = pen.fast, w = PWX * (1.4 - .95 * f ** .7);
+  p.push(x, y, p[n - 2] + d * FULL * (1.25 - 1.08 * f ** .6), w);
 }
 function along(pts, s, out) { // the point at length s, found by bisection
   let lo = 0, hi = pts.length / 4 - 1;
@@ -147,7 +160,7 @@ function update(t, dt) {
   if (pen) {
     const L = pen.pts[pen.pts.length - 2];
     if (pen.held) pen.len = L;
-    else if ((pen.wait -= dt) < 0) { pen.v += (900 + pen.len * 9) * dt; pen.len = Math.max(0, pen.len - pen.v * dt); if (pen.len < 3) { cx = home.x; cy = home.y; vx = vy = 0; for (let i = 0; i < 40; i++) remember(t); recall(t); pen = null; } }
+    else if ((pen.wait -= dt) < 0) { pen.v += (9000 + L * 5) * dt; pen.len = Math.max(0, pen.len - pen.v * dt); const o = along(pen.pts, pen.len, {}); cx = o.x; cy = o.y; if (pen.len < 20) { cx = home.x; cy = home.y; vx = vy = 0; for (let i = 0; i < 40; i++) remember(t); recall(t); pen = null; } }
   }
 
   if (next) arrive();
@@ -163,7 +176,7 @@ function update(t, dt) {
   // every grain
   const R = D / 2 - PX / dpr / 2 + .12, sp = Math.hypot(vx, vy), thin = 1 / (1 + sp * .00055);
   const qx = pic ? pic.source.x : 0, qy = pic ? pic.source.y : 0, A = pic ? pic.far * (1 - a) : 0;
-  const L = pen ? pen.len : 0, jw = PWX / 2;
+  const L = pen ? pen.len : 0, all = pen ? pen.pts[pen.pts.length - 2] : 0, used = Math.min(N, all), each = used ? all / used : 1, left = pen ? Math.sqrt(Math.max(0, 1 - L / each / N)) : 1, tip = pen ? { x: cx, y: cy } : null;
   let far = 0;
   for (let i = 0; i < N; i++) {
     let x, y, out = false;
@@ -172,11 +185,9 @@ function update(t, dt) {
       if (r2 > 0) { const f = Math.sqrt(r2 / d2); x = qx + dx * f; y = qy + dy * f; out = true; }
     }
     if (!out) {
-      if (pen && L > D) {
-        along(pen.pts, U[i] * L, pt);
-        const end = Math.min(1, (L * Math.min(U[i], 1 - U[i])) / jw), e = Math.sqrt(1 - (1 - end) ** 2), o = SIDE[i] * Math.max(0, pt.w * .5 - PX / dpr / 2) * e;
-        x = pt.x + pt.nx * o + OY[i] * .25; y = pt.y + pt.ny * o + OX[i] * .25;
-      } else {
+      if (pen && i < used && i * each < L) {
+        along(pen.pts, i * each, pt); const o = SIDE[i] * Math.max(0, pt.w * .5 - PX / dpr * .4); x = pt.x + pt.nx * o; y = pt.y + pt.ny * o;
+      } else if (pen) { const s = Math.max(R * left, .6); x = tip.x + OX[i] * s; y = tip.y + OY[i] * s; } else {
         const l = LAG[i] * B, b = l | 0, f = l - b, n = b < B ? b + 1 : B, s = R * (1 - (1 - thin) * (.35 + .65 * LAG[i])) + LAG[i] * BS[b];
         x = BX[b] + (BX[n] - BX[b]) * f + OX[i] * s; y = BY[b] + (BY[n] - BY[b]) * f + OY[i] * s;
       }
@@ -214,7 +225,7 @@ void main(){
   const loc = gl.getAttribLocation(prog.p, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
   gl.useProgram(prog.p);
 }
-const INK = { light: ['#1c43ff', '#6e88ff', '#b3bfff', '#1a1c20'], dark: ['#ffb21c', '#c08318', '#7a5518', '#eceae5'] };
+const INK = { light: ['#1c43ff', '#6e88ff', '#b3bfff', '#1a1c20'], dark: ['#ffb21c', '#c08318', '#7a5518', '#eceae5', '#3d2f18'] };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 let area = { x: 0, y: 0, w: 0, h: 0 }, clean = true;
 function frame(x, y, w, h) {
@@ -237,7 +248,7 @@ function paint() {
   if (gl) {
     gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(prog.u.uRes, canvas.width, canvas.height); gl.uniform2f(prog.u.uFrom, area.x, area.y); gl.uniform1f(prog.u.uDpr, dpr); gl.uniform1f(prog.u.uPx, px);
-    gl.uniform3fv(prog.u.uInk, INK[theme.now].flatMap(rgb));
+    gl.uniform3fv(prog.u.uInk, INK[theme.now].slice(0, 4).flatMap(rgb));
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.drawArrays(gl.POINTS, 0, N);
   } else {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -247,12 +258,6 @@ function paint() {
 }
 function wipe() { if (clean) return; clean = true; if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else ctx.clearRect(0, 0, canvas.width, canvas.height); }
 
-const lamp = $('.lamp');
-function light() { // only the night has use for it
-  const r = pic && !pic.icon && !intro ? pic.rect : null, k = r ? a : 0;
-  const x = cx + ((r ? r.x + r.w / 2 : cx) - cx) * k, y = cy + ((r ? r.y + r.h / 2 : cy) - cy) * k, s = 1 + k * (small ? .5 : 1.1);
-  lamp.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(s * 24).toFixed(2)})`;
-}
 let intro = false;
 const ticker = clock((t, dt) => {
   const n = dt > 1 / 70 ? 2 : 1; let go = true;
@@ -260,12 +265,11 @@ const ticker = clock((t, dt) => {
   if (intro && a < .0006) { intro = false; }
   const asDot = !go && !pic && !pen;
   if (asDot) { here.el.classList.add('on'); wipe(); } else { here.el.classList.remove('on'); paint(); }
-  light();
   return go;
 }, true);
 
 // ---- eyes and hands ------------------------------------------------------------------------------------
-let theme = themeState((now) => { if (pic?.s.look) { pic.s.look(now); soft = .8; } if (!clean) { paint(); ticker.wake(); } });
+let theme = themeState((now) => { soak(); measure(); if (pic?.s.look) { pic.s.look(now); soft = .8; } if (!clean) { paint(); ticker.wake(); } });
 if (q.get('look')) theme.set(q.get('look'));
 $('.look').addEventListener('click', () => theme.toggle());
 
@@ -293,15 +297,15 @@ addEventListener('scroll', () => { if (matchMedia('(hover: none)').matches || q.
 // pick it up
 const grip = document.createElement('button');
 grip.className = 'grip'; grip.setAttribute('aria-label', 'Pick up the period and draw'); home.el.append(grip);
-grip.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); start(e.pageX, e.pageY); grip.setPointerCapture?.(e.pointerId); });
-grip.addEventListener('pointermove', (e) => { if (pen?.held) for (const c of e.getCoalescedEvents?.() || [e]) penMove(c.pageX ?? e.pageX, c.pageY ?? e.pageY); });
-const drop = () => { if (pen?.held) { pen.held = false; pen.wait = pen.len > 30 ? .9 : 0; pen.v = 0; } };
+grip.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); start(e.pageX, e.pageY, e.timeStamp); grip.setPointerCapture?.(e.pointerId); });
+grip.addEventListener('pointermove', (e) => { if (pen?.held) for (const c of e.getCoalescedEvents?.() || [e]) penMove(c.pageX ?? e.pageX, c.pageY ?? e.pageY, c.timeStamp || e.timeStamp); });
+const drop = () => { if (pen?.held) { pen.held = false; pen.wait = pen.len > 30 * FULL ? .9 : 0; pen.v = 0; } };
 grip.addEventListener('pointerup', drop); grip.addEventListener('pointercancel', drop);
-function start(x, y) { go(home); pen = { pts: [home.x, home.y, 0, PWX], x, y, held: true, len: 0 }; cx = home.x; cy = home.y; penMove(x, y); ticker.wake(); }
+function start(x, y, at = 0) { go(home); pen = { pts: [home.x, home.y, 0, PWX], x, y, at, fast: 0, held: true, len: 0 }; cx = home.x; cy = home.y; penMove(x, y); ticker.wake(); }
 
 // ---- begin ---------------------------------------------------------------------------------------------
 document.fonts.ready.then(() => {
-  measure(); cx = home.x; cy = home.y; for (let i = 0; i < H; i++) { HT[i] = -1 + i / 1000; HX[i] = cx; HY[i] = cy; } hp = H - 1;
+  soak(); measure(); cx = home.x; cy = home.y; for (let i = 0; i < H; i++) { HT[i] = -1 + i / 1000; HX[i] = cx; HY[i] = cy; } hp = H - 1;
   X.fill(cx); Y.fill(cy);
   if (!still && !q.has('calm')) { // the page starts as dotted paper, and all of it runs into the period
     intro = true;
@@ -309,11 +313,11 @@ document.fonts.ready.then(() => {
     pic = p; a = 1; aTo = 1; for (let i = 0; i < N; i++) { X[i] = SX[i]; Y[i] = SY[i]; }
     setTimeout(() => { if (!ticker.manual) pour(); }, 260);
   } else home.el.classList.add('on');
-  root.dataset.ready = '1'; light(); ticker.wake(); if (ticker.manual && !intro) { update(0, 1 / 60); }
+  root.dataset.ready = '1'; ticker.wake(); if (ticker.manual && !intro) { update(0, 1 / 60); }
   if (intro) paint();
 });
 const pour = () => { aTo = 0; wOpen = 4.1; ticker.wake(); };
 let resized = 0;
 addEventListener('resize', () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(() => { measure(); if (open && pic) { Object.assign(pic.rect, rectOf(open.fig)); pic.s.place(pic.rect); pic.far = reach(pic.s, pic.source); } ticker.wake(); }); });
 
-window.__lab = { step: ticker.step, pour, go: (n) => go(ends[n]), ends, toggle: (id) => toggle(arts.find((r) => r.el.id === id)), hand, start, move: penMove, drop, get state() { return { a, aTo, cx, cy, quiet, open: open?.el.id, pen: !!pen, n: N, PX }; } };
+window.__lab = { step: ticker.step, pour, go: (n) => go(ends[n]), ends, toggle: (id) => toggle(arts.find((r) => r.el.id === id)), hand, start, move: penMove, drop, X, Y, get pen() { return pen; }, get state() { return { a, aTo, cx, cy, quiet, open: open?.el.id, pen: !!pen, n: N, PX }; } };

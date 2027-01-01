@@ -17,29 +17,33 @@ body {
 a, button { color: inherit; font: inherit; text-decoration: none; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
 
 main { position: relative; z-index: 1; max-width: 690px; margin: 0 auto; padding: 74px 0 60px; }
-@media (max-width: 720px) { main { margin: 0 var(--pad); } }
-@media (max-width: 350px) { body { font-size: 16px; line-height: 26px; } article button { column-gap: 8px; } }
+@media (max-width: 720px) { main { padding-left: var(--pad); padding-right: var(--pad); overflow-x: clip; } }
 
 h1 { font: 400 40px/46px "Serif Display", Georgia, serif; letter-spacing: -.021em; margin-left: -1.5px; }
 nav { display: flex; justify-content: space-between; max-width: 316px; margin: 13px 0 30px; }
 nav a { line-height: 22px; margin: 10px 0 11px; }
 nav a::before { content: ""; position: absolute; inset: -11px -9px; }
 p + p { margin-top: 14px; }
-header p a, nav a, .name u { text-decoration: none; box-shadow: 0 1px 0 var(--hair); transition: box-shadow .16s; }
+header p a, nav a { text-decoration: none; box-shadow: 0 1px 0 var(--hair); transition: box-shadow .16s; }
 
 /* one period on the page: every word that can hold it ends in an empty <i>, sitting on the baseline */
 .end { position: relative; white-space: nowrap; }
 .end i { position: relative; display: inline-block; width: 0; height: 0; }
+.name u { text-decoration: none; }
 .end i::after { content: ""; position: absolute; left: calc(var(--d) * .32); bottom: 0; width: var(--d); height: var(--d); border-radius: 50%; background: var(--dot); opacity: 0; }
 .end.on i::after { opacity: 1; }
-/* it is made of grains, and a few of them have rolled away */
-.end.on i::before { content: ""; position: absolute; left: calc(var(--d) * 1.32); bottom: 0; width: 1px; height: 1px; color: var(--dot); box-shadow: 1.5px 0, 3px 0, 6px 0, 10.5px 0, -9.5px 0; opacity: .75; }
+/* the paper around it drinks a little of the ink; at night it is a lamp, and this is its light */
+.end i::before { content: ""; position: absolute; z-index: -1; left: calc(var(--d) * .82 - var(--pool-size) / 2 + var(--sx, 0px)); bottom: calc(var(--d) * .5 - var(--pool-size) / 2 - var(--sy, 0px)); width: var(--pool-size); height: var(--pool-size); background: var(--pool) 0 0 / 100% 100%; image-rendering: pixelated; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.end.on i::before { opacity: 1; transition: opacity .5s; }
 
 section { position: relative; margin-top: 44px; }
 h2 { font: inherit; color: var(--soft); margin-bottom: 6px; }
-article button { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; width: 100%; padding: 9px 0 10px; }
+article button { display: grid; grid-template-columns: 1fr auto 11px; column-gap: 11px; align-items: center; width: 100%; padding: 9px 0 10px; }
 .role { grid-column: 1 / -1; color: var(--soft); transition: color .16s; }
 .when { grid-column: 2; grid-row: 1; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .16s; }
+.plus { grid-column: 3; grid-row: 1; justify-self: end; width: 16px; height: 16px; margin-right: -3px; fill: none; stroke: var(--soft); stroke-width: 1.25; stroke-linecap: round; transition: stroke .16s; }
+.plus path:last-child { transform-origin: 8px 8px; transition: transform .3s cubic-bezier(.3, .7, .2, 1), opacity 0s .3s; }
+[aria-expanded="true"] .plus path:last-child { transform: scaleY(0); opacity: 0; }
 .more { height: 0; overflow: hidden; visibility: hidden; }
 .more > div { padding: 12px 0 26px; }
 figure { position: relative; height: 236px; margin-bottom: 12px; cursor: default; }
@@ -56,18 +60,15 @@ footer { display: flex; justify-content: space-between; align-items: baseline; m
 /* by day it is ink, and soaks in under the letters. By night it is light, and the letters shine through it */
 .sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 [data-look="dark"] .sky { z-index: 2; mix-blend-mode: lighten; }
-/* at night the dot is a lamp: words further away are dimmer. It can only darken what is brighter than itself, so the page behind stays perfectly flat */
-.night { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; mix-blend-mode: darken; }
-.lamp { position: absolute; left: -75px; top: -75px; width: 150px; height: 150px; will-change: transform; background: radial-gradient(circle closest-side, #fff 0, #fff 2%, #cbc9c4 15%, #cbc9c4 100%); box-shadow: 0 0 0 40px #cbc9c4; }
-[data-look="dark"] .night { display: block; }
 .sky canvas { position: absolute; left: 0; top: 0; display: block; }
 
 :focus-visible { outline: 1.5px solid var(--dot); outline-offset: 5px; border-radius: 2px; }
 @media (hover: hover) {
-  article button:hover .role, article button:hover .when { color: var(--ink); }
-  header p a:hover, nav a:hover, article button:hover u { box-shadow: 0 1px 0 var(--soft); }
+  article button:hover .role, article button:hover .when { color: var(--ink); } article button:hover .plus { stroke: var(--ink); }
+  header p a:hover, nav a:hover { box-shadow: 0 1px 0 var(--soft); }
 }
 
+@media (max-width: 350px) { body { font-size: 15px; line-height: 24px; } article button { column-gap: 7px; } h1 { font-size: 37px; } }
 @media (min-width: 960px) {
   :root { --d: 7px; }
   body { font-size: 18px; line-height: 29px; }
@@ -79,10 +80,10 @@ footer { display: flex; justify-content: space-between; align-items: baseline; m
   h2 { position: absolute; right: calc(100% + 56px); top: 11px; margin: 0; }
   section { margin-top: 58px; }
   section + section { margin-top: 16px; }
-  .end.on i::before { width: 1.5px; height: 1.5px; box-shadow: 2px 0, 4px 0, 7.5px 0, 13px 0, -11px 0; }
-  article button { grid-template-columns: 200px 1fr auto; padding: 11px 0; }
+  article button { grid-template-columns: 200px 1fr auto 13px; column-gap: 0; padding: 11px 0; }
   .role { grid-column: 2; }
-  .when { grid-column: 3; }
+  .when { grid-column: 3; margin-right: 13px; }
+  .plus { grid-column: 4; }
   .more > div { padding: 14px 0 34px; }
   figure { height: 270px; margin-bottom: 14px; }
   .cap { margin-bottom: 24px; }

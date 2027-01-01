@@ -10,8 +10,10 @@ Each one grows out of something today's page already has.
 | Folder | Comes from | Idea | Day | Night | Touch |
 | --- | --- | --- | --- | --- | --- |
 | `daylight/` | The light/dark switch | The words stand on the page and the light is real. The dot in the corner is the sun. | Blue shadows on a white wall | The sun has set, and there are lamps behind the name | Carry the sun and every shadow follows. Tap it and it sets. Scrolling moves it down the margin. |
-| `rubbing/` | The word "behind" | The page is a sheet of paper lying on cast iron. | Graphite | Gold wax on black | Rub and what is underneath comes through. Keep going and the rings turn. |
+| `still/` | The name and the few words under it | At rest there is only type, and the type is ink lying in still water. | Black ink on paper | White ink in deep water | Stir it and the letters run. Let go and the water runs backwards until every letter is back. The photo is ink too, and a finger is a clear drop you can see it through. |
 | `period/` | The blue period after the name | One dot, made of thousands of grains, is always at the end of whatever you are looking at. | Blue ink | An amber lamp | Pick it up and write. Point at a link and it unfolds into an icon. Open a job and it pours into a picture. |
+
+`rubbing/` (a sheet of paper lying on cast iron) lost the blind critique of this round and made way for `still/`.
 
 ## First round: rejected, too loud
 
