@@ -2,6 +2,7 @@
 precision highp float;
 uniform sampler2D uS, uH, uNoise; uniform vec2 uRes, uFrom, uView, uStrip; uniform vec3 uSun; uniform float uQ, uDusk, uWide, uLamp, uMoon, uBare; uniform vec4 uName;
 uniform vec3 uDay[4], uNight[6]; out vec4 o;
+const ivec2 SIDES[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
 float bn(ivec2 p){ return (texelFetch(uNoise, p & 127, 0).r * 255. + .5) / 256.; }
 float name(vec2 p){ vec4 h = textureLod(uH, p / uRes, 0.); return h.g > .003 ? 0. : h.a; }
 void main(){
@@ -11,7 +12,7 @@ void main(){
     float a = bn(c + ivec2(37, 71)) * 6.2832, b = bn(c + ivec2(89, 17)); far = texelFetch(uS, ivec2(p), 0).a * 255.;
     vec2 j = uv + vec2(cos(a), sin(a)) * sqrt(b) * (.35 + far * uWide / (r + 200. * uQ)) / uRes; j.y = clamp(j.y, (uStrip.x + 1.) / uRes.y, (uStrip.y - 1.) / uRes.y); vec4 s = textureLod(uS, j, 0.), h = texelFetch(uH, ivec2(p), 0); far = max(far, s.a * 255.) / uQ;
     vec3 v = smoothstep(0., .023, s.rgb - max(h.g, textureLod(uH, j, 0.).g) - .0125); dark = (v.r + v.g + v.b) / 3.;
-    if (h.g > 0. && h.b == 0.) { float n = 1.; for (int i = 0; i < 4; i++) n = min(n, texelFetch(uH, ivec2(p) + ivec2((i - 1) % 2, (i - 2) % 2), 0).g); line = step(.016, h.g - n); } // the edge of everything that stands out of it, as thin as a pencil
+    if (h.g > 0. && h.b == 0.) { float n = 1.; for (int i = 0; i < 4; i++) n = min(n, texelFetch(uH, ivec2(p) + SIDES[i], 0).g); line = step(.016, h.g - n); } // the edge of everything that stands out of it, as thin as a pencil
     if (uLamp > 0.) { // what has a lamp behind it. Light lies on the wall around things, not on top of them
       vec2 w = (vec2(bn(c + ivec2(23, 47)), bn(c + ivec2(61, 11))) + vec2(bn(c + ivec2(79, 101)), bn(c + ivec2(7, 88))) - 1.) / uRes; // every dot looks at its own spot, so the steps of the blur do not show
       lamp = textureLod(uH, uv + w * 4., 2.).a * .38 + textureLod(uH, uv + w * 12., 3.6).a * .46 + textureLod(uH, uv + w * 37., 5.2).a * .32; lamp = max(0., lamp - .035) * uLamp * (1. - .3 * dark);

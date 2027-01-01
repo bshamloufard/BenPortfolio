@@ -41,11 +41,19 @@ export function relief(kind, w, h, rnd) {
         box(m + W(3), W(6), m + W(7), W(14), .5); box(m + W(2), W(6), m + W(3), W(14), .74); box(m + W(9), W(8), m + W(12), W(12), .42); box(w - W(4), W(18), w - W(2), W(20), .9); box(m + W(3), W(21), m + W(10), W(23.6), .55);
       };
     },
-    // build something
+    // a course to climb, every step a little higher than the last. Press, and you go on building it
     roblox() {
-      const c = 2, nx = Math.floor(w / c), ny = Math.floor(h / c), v = new Float32Array(nx * ny); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const dx = (x - nx * .46) / (nx * .42), dy = (y - ny * .52) / (ny * .5), r = Math.hypot(dx, dy) + .16 * Math.sin(x * .9) * Math.cos(y * .7); v[y * nx + x] = r < .3 ? .6 : r < .55 ? .4 : r < .86 ? .2 : 0; }
-      for (const [x, y, z] of [[.42, .42, 1], [.5, .42, 1], [.42, .55, 1], [.5, .55, 1], [.46, .48, .8]]) v[Math.round(y * ny) * nx + Math.round(x * nx)] = z;
-      return (t, dt, f) => { if (f) { const X = Math.floor(f.x / c), Y = Math.floor(f.y / c); if (X >= 0 && Y >= 0 && X < nx && Y < ny && (X !== f.cx || Y !== f.cy)) { f.cx = X; f.cy = Y; const i = Y * nx + X; v[i] = v[i] >= .99 ? 0 : v[i] + .2; } } for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) box(x * c, y * c, x * c + c, y * c + c, v[y * nx + x]); };
+      const B = 4, course = [], mine = [], cx = w / 2, cy = h / 2, a = cx - 4, b = cy - 3, near = (p, x, y) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)); let hand = null, up = 1;
+      for (let k = 0; k < 900; k++) { const q = 2.55 + k * .012, r = 1 - .52 * (k * .012) / 6.283, x = cx + a * r * Math.cos(q), y = cy + b * r * Math.sin(q), l = course[course.length - 1]; if (near({ x: cx, y: cy }, x, y) < 6.2) break; if (!l || near(l, x, y) >= 5.2) course.push({ x, y, s: B }); }
+      course.forEach((p, i) => { p.v = .14 + .7 * (i / course.length); }); course.push({ x: cx, y: cy, s: 7, v: .88 }, { x: cx + 1.5, y: cy - 1.5, s: 2, v: 1 });
+      const put = (p) => { const x = Math.round(p.x - p.s / 2), y = Math.round(p.y - p.s / 2); box(x, y, x + p.s, y + p.s, p.v, true); };
+      return (t, dt, f) => {
+        if (!f || !f.down) hand = null;
+        else if (!hand) { hand = { x: f.x, y: f.y, s: B, v: .2 }; up = 1; mine.push(hand); }
+        else if (near(hand, f.x, f.y) >= B) { const v = hand.v + .2 * up; if (v > 1 || v < .2) up = -up; hand = { x: f.x, y: f.y, s: B, v: clamp(v, .2, 1) }; mine.push(hand); if (mine.length > 140) mine.shift(); } // up the stairs, and down again
+        else hand.v = Math.min(1, hand.v + dt * 1.5);
+        to.fill(0); course.forEach(put); mine.forEach(put); if (f && !f.down) put({ x: f.x, y: f.y, s: B, v: .3 });
+      };
     },
   }[kind]();
   return {

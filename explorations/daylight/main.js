@@ -159,13 +159,15 @@ const ticker = clock((t, dt, last = true) => {
     p.moved = false; const want = p.art.classList.contains('open') ? 1 : 0; if (!want && p.open === 0) continue;
     p.open = still ? want : clamp(p.open + (want ? dt / .9 : -dt / .4)); if (!p.r) { p.pin = Math.round((big ? 8 : 7.33) * Q); p.r = relief(p.kind, Math.floor((p.w * Q) / p.pin), Math.floor((p.h * Q) / p.pin), rnd); if (gl) { p.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.tex); for (const a of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, a, gl.NEAREST); for (const a of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, a, gl.CLAMP_TO_EDGE); } }
     const seen = p.y + p.h > scrollY && p.y < scrollY + innerHeight, f = p.finger && { ...p.finger, x: ((p.finger.x - p.x) * Q) / p.pin, y: ((p.finger.y - p.y) * Q) / p.pin }; if (!seen && p.open === 1) continue;
-    p.t += dt; const moving = p.r.step(p.t, still ? 1 : dt, p.open, f); if (f) Object.assign(p.finger, { cx: f.cx, cy: f.cy }); if (moving || (p.r.alive && !still) || p.open < 1) live = true; p.moved = moving || p.open !== p.was; p.was = p.open; if (!gl) continue;
+    p.t += dt; const moving = p.r.step(p.t, still ? 1 : dt, p.open, f); if (f) p.finger.for = (p.finger.for || 0) + dt; if (moving || (p.r.alive && !still) || p.open < 1) live = true; p.moved = moving || p.open !== p.was; p.was = p.open; if (!gl) continue;
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, p.r.w, p.r.h, 0, gl.RED, gl.UNSIGNED_BYTE, p.r.bytes);
   }
   if (last) paint(); return live;
 }, true);
 let passed = 0, theme = themeState(() => { // every line changes colour in the moment the dusk passes over it
-  for (const el of $$('h1, p, h2, li, figcaption, nav a, article, article button, article span, time')) { const y = clamp(el.getBoundingClientRect().top / innerHeight) * .92; el.style.transitionDelay = (still ? 0 : theme.now === 'dark' ? .24 + y : 1.24 - y) + 's'; }
+  const night = theme.now === 'dark'; root.dataset.look = night ? 'light' : 'dark'; // asking where a line is would start every change at once, so that is asked while it is still the other half of the day
+  const lines = $$('h1, p, h2, li, figcaption, nav a, article, article button, article span, time, .plus').map((el) => [el, clamp(el.getBoundingClientRect().top / innerHeight) * .92]);
+  for (const [el, y] of lines) el.style.transitionDelay = (still ? 0 : night ? .24 + y : 1.24 - y) + 's'; root.dataset.look = theme.now;
   clearTimeout(passed); passed = setTimeout(() => { for (const el of $$('[style*=delay]')) el.style.transitionDelay = ''; }, 2400); ticker.wake();
 }); if (q.get('look')) theme.set(q.get('look')); sun.dusk = theme.now === 'dark' ? 1 : 0;
 
@@ -175,7 +177,7 @@ const high = (b) => (b.slab ? 6 : 9), raise = (b, v) => { if (b && b.to !== v) {
 disc.addEventListener('pointerdown', (e) => { disc.setPointerCapture(e.pointerId); own = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, disc: true, dx: sun.x - e.clientX, dy: sun.y - e.clientY }; });
 disc.addEventListener('click', (e) => { if (e.detail === 0 || !own || own.far < 6) theme.toggle(); own = null; });
 addEventListener('pointerdown', (e) => {
-  const p = pictures.find((v) => v.el === e.target); if (p) { p.finger = { x: e.pageX, y: e.pageY, id: e.pointerId }; ticker.wake(); return; }
+  const p = pictures.find((v) => v.el === e.target); if (p) { p.finger = { x: e.pageX, y: e.pageY, id: e.pointerId, down: true }; ticker.wake(); return; }
   const b = blockOf(e.target); if (b) return raise(b, b.slab ? 2.5 : .1);
   if (e.target.closest('.sun, p, li, h2') && e.pointerType === 'mouse') return;
   if (!e.target.closest('.sun')) { own = { id: e.pointerId, far: 9 }; sun.held = { x: e.clientX, y: e.clientY - (e.pointerType === 'mouse' ? 0 : 70) }; ticker.wake(); }
@@ -188,6 +190,7 @@ addEventListener('pointermove', (e) => {
 // A swipe is still a swipe: it starts moving before the light has come
 addEventListener('mousedown', (e) => { if (own && !e.target.closest('a, button')) e.preventDefault(); });
 $('h1').addEventListener('touchmove', (e) => { if (sun.held && sun.held.for > .16 && e.cancelable) e.preventDefault(); }, { passive: false });
+for (const p of pictures) p.el.addEventListener('touchmove', (e) => { if (p.finger && p.finger.for > .16 && e.cancelable) e.preventDefault(); }, { passive: false });
 const drop = (e) => { for (const p of pictures) if (p.finger && p.finger.id === e.pointerId) { p.finger = null; ticker.wake(); } for (const b of blocks) if (b.hand && b.to !== b.rest) raise(b, e.pointerType === 'mouse' && e.type === 'pointerup' ? high(b) : b.rest); if (sun.held) { sun.held = null; ticker.wake(); } if (own && !own.disc) own = null; };
 addEventListener('pointerup', drop); addEventListener('pointercancel', (e) => { drop(e); own = null; });
 addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = blockOf(e.target); for (const o of blocks) if (o.hand && o !== b) raise(o, o.rest); if (b) raise(b, high(b)); });
