@@ -137,7 +137,7 @@ export function themeState(onChange) {
 
 // One clock. In the browser it follows the display; while recording it is stepped by hand,
 // so a frame on a slow machine is the same frame as on a fast one.
-export function clock(frame) {
+export function clock(frame, waits = false) { // waits: not before the page says it is ready. A theme can arrive while the fonts are still loading
   const manual = new URLSearchParams(location.search).has('rec');
   let id = 0, last = 0, t = 0, awake = false;
   const tick = (now) => {
@@ -151,7 +151,7 @@ export function clock(frame) {
   const api = {
     get t() { return t; },
     manual,
-    wake() { if (manual || awake) return; awake = true; last = 0; id = requestAnimationFrame(tick); },
+    wake() { if (manual || awake || (waits && !document.documentElement.dataset.ready)) return; awake = true; last = 0; id = requestAnimationFrame(tick); },
     stop() { cancelAnimationFrame(id); id = 0; awake = false; last = 0; },
     step(dt = 1 / 60, n = 1, show = true) { for (let i = 0; i < n; i++) { t += dt; frame(t, dt, show && i === n - 1); } },
   };

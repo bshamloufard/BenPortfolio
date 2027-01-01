@@ -81,7 +81,7 @@ function threads() {
     const o = r.more.getBoundingClientRect(), W = o.width, H = r.inner.offsetHeight, c = document.createElement('canvas'); c.width = Math.round(W / 2); c.height = Math.round(H / 2); const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); paintInk(g, r.inner, o, .5, true);
     const d = g.getImageData(0, 0, c.width, c.height).data, s = document.createElement('canvas'), R = 3; s.width = c.width; s.height = R; const y = s.getContext('2d'), out = y.createImageData(c.width, R), a = new Float32Array(c.width * R);
     for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) a[Math.min(R - 1, (j / c.height * R) | 0) * c.width + i] += d[(j * c.width + i) * 4];
-    const top = Math.max(...a) || 1; for (let i = 0; i < a.length; i++) { const w = i % c.width, l = a[i - (w ? 1 : 0)], n = a[i + (w < c.width - 1 ? 1 : 0)]; out.data[i * 4] = out.data[i * 4 + 1] = 255; out.data[i * 4 + 3] = 255 * (.07 + .6 * ((l + a[i] * 2 + n) / (4 * top)) ** 1.3); }
+    const top = Math.max(...a) || 1; for (let i = 0; i < a.length; i++) { const w = i % c.width, l = a[i - (w ? 1 : 0)], n = a[i + (w < c.width - 1 ? 1 : 0)]; out.data[i * 4] = out.data[i * 4 + 1] = 255; out.data[i * 4 + 3] = 255 * (.13 + .32 * ((l + a[i] * 2 + n) / (4 * top)) ** 1.2); }
     y.putImageData(out, 0, 0); r.strip = s; r.el.style.setProperty('--thread', `url(${s.toDataURL()})`);
   }
   root.classList.add('thread');
@@ -135,7 +135,7 @@ const ticker = clock((t, dt, last = true) => {
   if (turn) { turn.t += dt; const k = clamp(turn.t / 1.15); turn.r = turn.far * (k * k * (3 - 2 * k)); live = true; if (k >= 1) { theme.toggle(); turn = null; full = 1; show = 1; print(); } }
   else if (full) { show -= dt / .3; live = true; if (show <= 0) { full = 0; show = 1; } }
   if (last) paint(t); if (!live) { if (!fresh) print(); } return live;
-});
+}, true);
 const theme = themeState(() => { if (gl && area.w && !turn) { threads(); } }); if (q.get('look')) theme.set(q.get('look'));
 
 // ink runs along a line from where the pointer is

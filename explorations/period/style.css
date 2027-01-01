@@ -18,6 +18,7 @@ a, button { color: inherit; font: inherit; text-decoration: none; background: no
 
 main { position: relative; z-index: 1; max-width: 690px; margin: 0 auto; padding: 74px 0 60px; }
 @media (max-width: 720px) { main { margin: 0 var(--pad); } }
+@media (max-width: 350px) { body { font-size: 16px; line-height: 26px; } article button { column-gap: 8px; } }
 
 h1 { font: 400 40px/46px "Serif Display", Georgia, serif; letter-spacing: -.021em; margin-left: -1.5px; }
 nav { display: flex; justify-content: space-between; max-width: 316px; margin: 13px 0 30px; }

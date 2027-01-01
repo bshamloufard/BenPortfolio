@@ -19,8 +19,8 @@ main { display: flow-root; padding: 54px var(--pad) 48px; }
 h1 { font: inherit; font-weight: 500; font-size: 17px; }
 nav { display: flex; justify-content: space-between; margin: 8px 0 0; }
 nav a, footer a, article button { position: relative; }
-nav a::after, footer a::after, article button::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: var(--x, 0) 50%; transition: transform .42s cubic-bezier(.2, .8, .2, 1); }
-nav a::after { bottom: 5px; } footer a::after { bottom: 1px; } article button::before { top: 0; z-index: 1; }
+nav a::after, footer a::after, article button::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; z-index: 3; background: currentColor; transform: scaleX(0); transform-origin: var(--x, 0) 50%; transition: transform .42s cubic-bezier(.2, .8, .2, 1); }
+nav a::after { bottom: 5px; } footer a::after { bottom: 1px; } article button::before { top: 0; }
 nav a { display: flex; align-items: center; gap: 5px; padding: 7px 0; font-size: 15px; letter-spacing: -.012em; }
 nav svg { width: 16px; height: 16px; flex: none; }
 .big { font-size: clamp(31px, 9.45vw, 44px); line-height: 1.1; letter-spacing: -.036em; margin: 44px 0 30px -.04em; cursor: default; text-wrap: balance; }
@@ -75,7 +75,7 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
   article button .plus { grid-column: 4; }
   ul { padding: 12px 0 40px 216px; }
   figure { margin: 14px 0 6px; }
-  figcaption { position: absolute; width: 190px; }
+  figcaption { position: absolute; margin-top: 18px; }
   footer { margin: 60px 0 0 216px; }
 }
 @media (hover: hover) { nav a:hover::after, footer a:hover::after, article button:hover::before { transform: none; } }

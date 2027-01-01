@@ -262,7 +262,7 @@ const ticker = clock((t, dt) => {
   if (asDot) { here.el.classList.add('on'); wipe(); } else { here.el.classList.remove('on'); paint(); }
   light();
   return go;
-});
+}, true);
 
 // ---- eyes and hands ------------------------------------------------------------------------------------
 let theme = themeState((now) => { if (pic?.s.look) { pic.s.look(now); soft = .8; } if (!clean) { paint(); ticker.wake(); } });
@@ -309,9 +309,8 @@ document.fonts.ready.then(() => {
     pic = p; a = 1; aTo = 1; for (let i = 0; i < N; i++) { X[i] = SX[i]; Y[i] = SY[i]; }
     setTimeout(() => { if (!ticker.manual) pour(); }, 260);
   } else home.el.classList.add('on');
-  light(); ticker.wake(); if (ticker.manual && !intro) { update(0, 1 / 60); }
+  root.dataset.ready = '1'; light(); ticker.wake(); if (ticker.manual && !intro) { update(0, 1 / 60); }
   if (intro) paint();
-  root.dataset.ready = '1';
 });
 const pour = () => { aTo = 0; wOpen = 4.1; ticker.wake(); };
 let resized = 0;

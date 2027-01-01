@@ -72,7 +72,7 @@ const sun = { x: 0, y: 0, hx: 0, hy: 0, z: 200, Z: 200, low: .38, wide: 40, over
 const RISE = big ? 15 : 9; // how far the pictures come out of the wall
 const tall = (b) => (b.kind ? (b.r ? RISE * Math.min(1, b.open * 3) : 0) : (b.tall ? mix(b.tall, b.rest, sun.up) : b.up) * b.grow);
 let standing = '', lit = ''; // what stood on the wall, and the light it stood in, when it was last drawn
-function stand(W, HH, night) { // everything that stands on the wall, as heights
+function stand(W, HH, night) { // everything that stands on the wall, as heights. What comes up to meet you has a lamp behind it too
   gl.bindFramebuffer(gl.FRAMEBUFFER, H.fbo); gl.viewport(0, 0, W, HH); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
   gl.useProgram(solid.p); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.uniform2f(solid.u.uRes, W, HH);
   for (const b of [...blocks, ...pictures]) {
@@ -80,7 +80,7 @@ function stand(W, HH, night) { // everything that stands on the wall, as heights
     const c0 = b.clip ? Math.max(0, Math.round((b.clip[0] - area.y) * Q)) : 0, c1 = b.clip ? Math.min(HH, Math.round((b.clip[1] - area.y) * Q)) : HH; if (c1 <= c0) continue; gl.scissor(0, c0, W, c1 - c0);
     bind(gl, 0, b.kind ? b.tex : b.slab ? white : sheet, solid.u.uMask); gl.uniform4fv(solid.u.uCut, b.uv || [0, 0, 1, 1]);
     if (b.kind) gl.uniform4f(solid.u.uTo, Math.round(b.x * Q), Math.round(y * Q), b.r.w * b.pin, b.r.h * b.pin); else if (b.slab) gl.uniform4f(solid.u.uTo, ...[b.x, y, b.w, b.h].map((v) => Math.round(v * Q))); else gl.uniform4f(solid.u.uTo, (b.x - 6) * Q, (y - 4) * Q, (b.w + 12) * Q, (b.h + 8) * Q);
-    gl.uniform1f(solid.u.uSoft, (b.soft || 0) * Q); gl.uniform1f(solid.u.uThick, h * Q); gl.uniform1f(solid.u.uPins, b.kind || b.slab ? 1 : 0); gl.uniform1f(solid.u.uBack, b.kind ? .8 : b.back || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform1f(solid.u.uSoft, b.slab ? 1 : (b.soft || 0) * Q); gl.uniform1f(solid.u.uThick, h * Q); gl.uniform1f(solid.u.uPins, b.kind || b.slab ? 1 : 0); gl.uniform1f(solid.u.uBack, b.kind ? .8 : b.back || clamp(h / high(b)) * (b.slab ? .12 : 1)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   gl.disable(gl.BLEND); if (night) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, H.tex); gl.generateMipmap(gl.TEXTURE_2D); }
 }
@@ -88,7 +88,7 @@ function stand(W, HH, night) { // everything that stands on the wall, as heights
 function strips(v0, v1, night, only) {
   const ly = sun.y - sun.high + scrollY, out = [];
   for (const b of [...blocks, ...pictures]) {
-    const h = tall(b), f = h / (sun.z - h); if (!b.on || h < .05) continue; const reachOf = (y) => (b.tall ? (y - ly) * f : clamp(((y - ly) / sun.z) * h, -h / sun.low, h / sun.low)), m = 10 + h * .35 + (b.tall ? sun.wide * f : 0) + (night && (b.back || b.kind) ? 44 : 0);
+    const h = tall(b), f = h / (sun.z - h); if (!b.on || h < .05) continue; const reachOf = (y) => (b.tall ? (y - ly) * f : clamp(((y - ly) / sun.z) * h, -h / sun.low, h / sun.low)), m = 10 + h * .35 + (b.tall ? sun.wide * f : 0) + (night ? 44 : 0);
     let y0 = b.y + Math.min(0, reachOf(b.y)) - m, y1 = b.y + b.h + Math.max(0, reachOf(b.y + b.h)) + m; if (b.clip) { y0 = Math.max(y0, b.clip[0] - 60); y1 = Math.min(y1, b.clip[1] + 60); }
     y0 = Math.max(v0, Math.floor((y0 - area.y) * Q)); y1 = Math.min(v1, Math.ceil((y1 - area.y) * Q)); if (y1 > y0) out.push({ y0, y1, h: b.tall ? 0 : h, go: !only || (b.kind && b.moved) });
   }
@@ -102,7 +102,7 @@ function paint() {
   const wallOn = (y0, y1, tex) => { // dots
     if (y1 <= y0) return; gl.scissor(0, HH - y1, W, y1 - y0); if (!tex && !night) { const c = rgb(DAY[0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
     gl.useProgram(wall.p); bind(gl, 0, tex || S[0].tex, wall.u.uS); bind(gl, 1, H.tex, wall.u.uH); bind(gl, 2, grain, wall.u.uNoise); gl.uniform1f(wall.u.uBare, tex ? 0 : 1); gl.uniform2f(wall.u.uStrip, y0, y1);
-    gl.uniform2f(wall.u.uRes, W, HH); gl.uniform2f(wall.u.uFrom, 0, Math.round(area.y * Q)); gl.uniform3fv(wall.u.uSun, at); gl.uniform1f(wall.u.uQ, Q); gl.uniform1f(wall.u.uDusk, sun.dusk); gl.uniform2f(wall.u.uView, (scrollY - area.y) * Q, innerHeight * Q); gl.uniform1f(wall.u.uLamp, (big ? 1.1 : 1.3) * ease((sun.dusk - .62) / .38)); gl.uniform1f(wall.u.uMoon, mix(1.9, 1, sun.up)); gl.uniform4f(wall.u.uName, name / sun.z, clamp(sun.wide * (name / (sun.z - name)) * .13, .2, 3) * Q, mix(.8, .58, sun.up), Q); gl.uniform1f(wall.u.uWide, sun.wide * Q);
+    gl.uniform2f(wall.u.uRes, W, HH); gl.uniform2f(wall.u.uFrom, 0, Math.round(area.y * Q)); gl.uniform3fv(wall.u.uSun, at); gl.uniform1f(wall.u.uQ, Q); gl.uniform1f(wall.u.uDusk, sun.dusk); gl.uniform2f(wall.u.uView, (scrollY - area.y) * Q, innerHeight * Q); gl.uniform1f(wall.u.uLamp, (big ? 1.1 : 1.3) * ease((sun.dusk - .62) / .38)); gl.uniform1f(wall.u.uMoon, mix(1.9, 1, sun.up)); gl.uniform4f(wall.u.uName, name / sun.z, clamp(sun.wide * (name / (sun.z - name)) * .13, .2, 3) * Q, mix(.8, .36, sun.up), Q); gl.uniform1f(wall.u.uWide, sun.wide * Q);
     gl.uniform3fv(wall.u.uDay, DAY.flatMap(rgb)); gl.uniform3fv(wall.u.uNight, NIGHT.flatMap(rgb)); draw(gl, null, W, HH);
   };
   let y = v0; gl.enable(gl.SCISSOR_TEST);
@@ -128,7 +128,7 @@ function flat() {
     const t = bn(x, y + oy), a = bn(x + 37, y + oy + 71) * 6.283, r = Math.sqrt(bn(x + 89, y + oy + 17)) * wide, dx = lx + Math.cos(a) * r - x, dy = ly + Math.sin(a) * r - y, L = Math.hypot(dx, dy), e = Math.max(Z / L, .38), own = d[i * 4 + 1] ? d[i * 4] : 0, far = Math.min(L, (T - own) / e); let hit = 0;
     for (let s = 1.2; s < far; s += s < 12 ? 1 : 1.7) { const X = (x + (dx / L) * s) | 0, Y = (y + (dy / L) * s) | 0; if (X < 0 || Y < 0 || X >= W || Y >= HH) break; if (d[(Y * W + X) * 4] - own > s * e + .5) { hit = s; break; } }
     const nx = Math.round(x + (lx + Math.cos(a) * r * .13 - x) * near), ny = Math.round(y + (ly + Math.sin(a) * r * .13 - y) * near), name = nx >= 0 && ny >= 0 && nx < W && ny < HH && !d[(ny * W + nx) * 4 + 1] ? d[(ny * W + nx) * 4 + 2] / 255 : 0; if (name > t) hit ||= 1;
-    const q0 = Math.max(name * .58, hit > 1 ? .74 - .61 * clamp(hit / Q / 100) : 0), moon = (.055 + .28 / (1 + (L / Q / 210) ** 2)) * (hit ? 0 : 1), lamp = glow[i], n = moon + lamp, c = night ? (t < n ? (t < lamp ? (t < lamp * lamp * .7 ? 5 : t < lamp * .5 ? 4 : 3) : t < moon * .3 ? 2 : 1) : 0) : t < q0 ? (t < q0 * q0 * .75 ? 3 : t < q0 * .55 ? 2 : 1) : 0;
+    const q0 = Math.max(name * .58, hit > 1 ? .74 - .61 * clamp(hit / Q / 100) : 0), moon = (.055 + .28 / (1 + (L / Q / 210) ** 2)) * (hit ? 0 : 1), lamp = glow[i] * (own > 1 ? .16 : 1), n = moon + lamp, c = night ? (t < n ? (t < lamp ? (t < lamp * lamp * .7 ? 5 : t < lamp * .5 ? 4 : 3) : t < moon * .3 ? 2 : 1) : 0) : t < q0 ? (t < q0 * q0 * .75 ? 3 : t < q0 * .55 ? 2 : 1) : 0;
     out.data[i * 4] = C[c][0]; out.data[i * 4 + 1] = C[c][1]; out.data[i * 4 + 2] = C[c][2]; out.data[i * 4 + 3] = 255;
   }
   g.putImageData(out, 0, 0);
@@ -137,8 +137,9 @@ function flat() {
 // ---- time --------------------------------------------------------------------------------------------------
 const disc = $('.sun'); let busyUntil = 0, born = 0;
 function place() { // the day is as long as the page: the sun starts in the corner and goes down in the margin
-  const m = $('main').getBoundingClientRect(), all = document.body.scrollHeight - innerHeight, k = all > 30 ? clamp(scrollY / all) : 0, f = $('footer p').getBoundingClientRect(), low = f.top + f.height / 2 + scrollY - Math.max(all, 0);
-  if (big) { sun.hx = Math.min(m.right + 58, innerWidth - 34); sun.hy = mix(76, low, k); } else { const S = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, out = all > 260 ? S(scrollY / 110) * (1 - S((scrollY - all + 130) / 120)) : 0; sun.hx = innerWidth + mix(-35, 150, out); sun.hy = mix(46, low, S(k)); } // on a phone it leaves the window while you read, and comes back for the end of the page
+  const m = $('main').getBoundingClientRect(), all = document.body.scrollHeight - innerHeight, k = clamp(scrollY / (big ? Math.max(all, 500) : all > 30 ? all : 1e9)), f = $('footer p').getBoundingClientRect(), low = f.top + f.height / 2 + scrollY - Math.max(all, 0);
+  const S = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, back = S((scrollY - all + 130) / 120); // over the page at its beginning and its end, and out of the way of it in between: beside it, or on a phone outside the window
+  if (big) { const out = S(scrollY / 110) * (all < 500 ? 1 : 1 - back); sun.hx = mix(m.right - 11, Math.min(m.right + 58, innerWidth - 34), out); sun.hy = mix(76, low, k); } else { const out = all > 260 ? S(scrollY / 110) * (1 - back) : 0; sun.hx = innerWidth + mix(-35, 150, out); sun.hy = mix(46, low, S(k)); }
   sun.Z = clamp(innerWidth * .44, 190, 640) * mix(1, .78, k * k); sun.over = (big ? 430 : 70) * (1 - k); // it stands a little higher in the sky than it looks
 }
 const ticker = clock((t, dt, last = true) => {
@@ -162,10 +163,10 @@ const ticker = clock((t, dt, last = true) => {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, p.r.w, p.r.h, 0, gl.RED, gl.UNSIGNED_BYTE, p.r.bytes);
   }
   if (last) paint(); return live;
-});
-let theme = themeState(() => { // every line changes colour in the moment the dusk passes over it
-  for (const el of $$('h1, p, h2, li, nav a, article, article button, article span, time')) { const y = clamp(el.getBoundingClientRect().top / innerHeight) * .92; el.style.transitionDelay = (still ? 0 : theme.now === 'dark' ? .24 + y : 1.24 - y) + 's'; }
-  ticker.wake();
+}, true);
+let passed = 0, theme = themeState(() => { // every line changes colour in the moment the dusk passes over it
+  for (const el of $$('h1, p, h2, li, figcaption, nav a, article, article button, article span, time')) { const y = clamp(el.getBoundingClientRect().top / innerHeight) * .92; el.style.transitionDelay = (still ? 0 : theme.now === 'dark' ? .24 + y : 1.24 - y) + 's'; }
+  clearTimeout(passed); passed = setTimeout(() => { for (const el of $$('[style*=delay]')) el.style.transitionDelay = ''; }, 2400); ticker.wake();
 }); if (q.get('look')) theme.set(q.get('look')); sun.dusk = theme.now === 'dark' ? 1 : 0;
 
 // ---- hands -------------------------------------------------------------------------------------------------
