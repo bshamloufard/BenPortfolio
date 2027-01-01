@@ -74,7 +74,7 @@ function live(t, dt) {
     // it may stand on either side of the finger, upright and in full view; where neither works it has to stoop under the name
     const off = (duck) => { const s = shoulder(bend, duck), dy = -s[1] - high; return (s[0] + Math.sqrt(Math.max(.0036, (ARM * .9) ** 2 - dy * dy))) * G; };
     const o = off(0), spot = (side) => clamp(hand.x - side * o, wide ? me.beam + .15 * G : .1 * w, .93 * w), fine = (side) => { const d = (hand.x - spot(side)) * side; return d > .14 * G && d < o + 1; };
-    if (Math.abs(hand.x - me.x) > .12 * G) me.side = Math.sign(hand.x - me.x);
+    const middle = wide ? me.x : w / 2; if (Math.abs(hand.x - middle) > .12 * G) me.side = Math.sign(hand.x - middle);   // a phone is narrow: take the side with more room
     if (!fine(me.side) && fine(-me.side)) me.side = -me.side;
     goal = spot(me.side); if (wide && !fine(me.side)) { me.side = -1; duck = 1; goal = Math.max(me.min, hand.x + off(me.low)); }
   }
