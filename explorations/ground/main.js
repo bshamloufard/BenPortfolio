@@ -17,10 +17,10 @@ const gl = getGL(canvas);
 if (!gl) { root.dataset.ready = '1'; throw new Error('no WebGL2: the page stays as it is, words on paper'); }
 const pSeed = program(gl, S.SEED, undefined, 'seed'), pStep = program(gl, S.STEP, undefined, 'step'), pShow = program(gl, S.SHOW, undefined, 'show'), pPage = program(gl, S.PAGE, undefined, 'page');
 
-// light: paper, slope, shade, ink, river, water line, fresh rock.  dark: rock, red, orange, white hot, moon, -, -
+// light: paper, slope, shade, ink, river, water line, fresh rock.  dark: night, rock, lava, white hot, moonlit rock, -, -
 const INK = {
   light: ['#f5f6f2', '#e3e8de', '#b4c1b1', '#15181a', '#1c43ff', '#1c43ff', '#ff4a12'],
-  dark: ['#0b0a0c', '#a3190c', '#ff5a14', '#ffe08a', '#27409c', '#0b0a0c', '#ffe08a'],
+  dark: ['#0c0d10', '#5b6470', '#ff7a1a', '#fff0b8', '#2a303c', '#0c0d10', '#fff0b8'],
 };
 const pal = (q.get('pal') || '').split(',').filter(Boolean).map((c) => '#' + c);
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);

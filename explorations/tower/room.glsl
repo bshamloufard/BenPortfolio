@@ -6,9 +6,8 @@ precision highp float; precision highp int; precision highp sampler2D;
 // How far a window is open, or how bright its lamp is, is the only grey there is, so the rooms are the dots of a picture.
 // One texel of this canvas is one pixel of the drawing. Nothing is ever blended.
 uniform sampler2D uRooms;                                   // level, pose and place, television
-uniform int uCam, uN; uniform float uH, uNight, uT, uHush; uniform vec3 uPal[10], uSun; uniform vec4 uBox[6];
+uniform int uCam, uN; uniform ivec2 uCell; uniform float uH, uNight, uT, uHush; uniform vec3 uPal[10], uSun; uniform vec4 uBox[6];
 out vec4 o;
-const ivec2 CELL = ivec2(12, 16);
 // people, 7 x 9 pixels, one row per 7 bits
 const int WHO[45] = int[45](
   0x1c,0x1c,0x1c,0x08,0x3e,0x7f,0x5d,0x5d,0x1c,             // standing, facing the street
@@ -25,12 +24,12 @@ float vn(vec2 p) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * 
 float heap(vec2 p) { float s = vn(p) * .62 + vn(p * 2.1 + 7.) * .26, a = .17; p = p * 4.3 + 3.; for (int i = 0; i < 4; i++) { s += a * (1. - abs(2. * vn(p) - 1.)) - a * .5; p = mat2(1.62, 1.1, -1.1, 1.62) * p + 5.; a *= .56; } return s; }
 
 void main() {
-  ivec2 s = ivec2(gl_FragCoord.x, uH - gl_FragCoord.y), p = s + ivec2(uCam, 0), g = ivec2(int(floor(float(p.x) / 12.)), s.y / 16), q = p - g * CELL;
+  ivec2 s = ivec2(gl_FragCoord.x, uH - gl_FragCoord.y), p = s + ivec2(uCam, 0), g = ivec2(int(floor(float(p.x) / float(uCell.x))), s.y / uCell.y), q = p - g * uCell;
   vec4 r = texelFetch(uRooms, ivec2(((g.x % uN) + uN) % uN, g.y), 0); float k = b8(s), h1 = id(g, 1u), h2 = id(g, 2u), h3 = id(g, 3u);
   vec2 f = vec2(s); float d = 1e4; for (int i = 0; i < 6; i++) d = min(d, length(max(abs(f - uBox[i].xy) - uBox[i].zw, 0.)));
-  ivec2 w = q - 1; bool pane = w.x >= 0 && w.x < 11 && w.y >= 0 && w.y < 14;
-  int at = int(floor(r.g * 255. + .5)), pose = at >> 5, px = (at & 31) - 12; bool body = h1 < .84 && who(pose, w - ivec2(px, 5)), head = body && w.y < 8;
-  bool desk = h2 < .5 && w.y >= 11 && w.x >= 6, plant = h2 > .86 && w.x >= 7 && w.y >= 9 && !(w.x == 7 && (w.y == 9 || w.y > 11));
+  ivec2 w = q - 1, P = uCell - ivec2(1, 2); bool pane = w.x >= 0 && w.x < P.x && w.y >= 0 && w.y < P.y;
+  int at = int(floor(r.g * 255. + .5)), pose = at >> 5, px = (at & 31) - 12; bool body = h1 < .84 && who(pose, w - ivec2(px, P.y - 9)), head = body && w.y < P.y - 6;
+  bool desk = h2 < .5 && w.y >= P.y - 3 && w.x >= P.x - 5, plant = h2 > .86 && w.x >= P.x - 4 && w.y >= P.y - 5 && !(w.x == P.x - 4 && (w.y == P.y - 5 || w.y > P.y - 3));
   int c = 0;
   if (uNight < .5) {
     // the mirror: a sky that stands still while the building goes by, and no two panes hang quite straight
@@ -41,20 +40,20 @@ void main() {
     c = cloud > k ? (lit > b8(s + 4) ? 0 : 1) : (f.y / uH * .9 + .28 > b8(s + ivec2(2, 5)) ? 2 : 3);
     if (length(e - uSun.xy) < uSun.z && cloud < .9) c = 6;                                // the sun, in as many pieces as there are panes
     if (!pane) c = 0;
-    else if (c == 0 && !quiet && (w.y == 13 || w.x == 10)) c = 8;                      // the edge of a pane, where there is only cloud to see
-    int open = int(floor(r.r * 14. + .5));
+    else if (c == 0 && !quiet && (w.y == P.y - 1 || w.x == P.x - 1)) c = 8;                      // the edge of a pane, where there is only cloud to see
+    int open = int(floor(r.r * float(P.y) + .5));
     if (pane && open > 0 && w.y < open) {
       c = 4; float shirt = h3;
-      if (desk) c = 8; if (plant) c = 7;
-      if (body) c = head ? 0 : shirt < .36 ? 5 : shirt < .84 ? 0 : 6;
-      if (open < 14 && w.y == open - 1) c = 0;                                             // the top of the pane, on its way down
+      if (desk || plant) c = 7;
+      if (body) c = head ? 0 : shirt < .2 ? 5 : shirt < .32 ? 6 : shirt < .48 ? 0 : 2;
+      if (open < P.y && w.y == open - 1) c = 0;                                             // the top of the pane, on its way down
     }
   } else if (pane) {
     vec2 e = f + (vec2(h2, h3) - .5) * vec2(13., 9.); float n = heap((e + vec2(uT * 5., 0.)) / vec2(168., 118.)), far = smoothstep(0., uHush, d - 6. + (n - .5) * uHush * .6), L = r.r, m = length(e - uSun.xy); bool tv = r.b > .5;
     c = far > k ? (smoothstep(.42, .72, n) * .8 > b8(s + 3) ? 2 : 1) : 0;
     if (m < uSun.z * .8 && far > .2) c = smoothstep(.45, .62, vn(e / 9. + 3.)) * .75 > b8(s + 5) ? 2 : 8;                  // the moon hangs where the sun did
     if (L > .04) {
-      vec2 lamp = vec2(h3 < .5 ? 2. : 7., h2 < .4 ? 1.5 : 4.5); float dl = length((vec2(w) + .5 - lamp) * vec2(1., .8));
+      vec2 lamp = vec2(h3 < .5 ? 2. : float(P.x) - 4., h2 < .4 ? 1.5 : float(P.y) * .32); float dl = length((vec2(w) + .5 - lamp) * vec2(1., .8));
       float v = L * 2.35 - dl * .115 + (tv ? .25 * sin(uT * 9. + h1 * 40.) * sin(uT * 23. + h2 * 9.) : 0.);
       int lv = int(clamp(floor(v + 1. - k), 0., 3.)); c = lv == 0 ? 1 : lv == 1 ? (tv ? 6 : 5) : lv == 2 ? (tv ? 6 : 3) : 4;
       if (dl < 1.2 && L > .3) c = 4;
